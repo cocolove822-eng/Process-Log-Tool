@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/* 대시보드는 밝은 화면 전용: PC(Windows)의 '어두운 모드'를 따라가지 않음
+   (Tailwind 기본은 OS 설정을 따라 dark: 스타일을 켬 → 밝은 표 위에 흰 글자가 되어 숫자가 안 보이던 문제)
+   dark: 스타일은 .dark 클래스가 있을 때만 (앱은 이 클래스를 쓰지 않음) */
+@custom-variant dark (&:where(.dark, .dark *));
+:root { color-scheme: light; }
+
 /* Pretendard (한글) 글꼴: 인터넷 없이도 동작하도록 npm 패키지의 파일을 앱 안에 포함 (SIL OFL 1.1) */
 @font-face {
   font-family: "Pretendard Variable";

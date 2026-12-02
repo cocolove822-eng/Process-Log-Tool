@@ -1,10 +1,12 @@
 // PECVD Process Log 분석 Tool — Windows 실행 파일(EXE)용 Electron 시작 파일
 // - 인터넷 없이 동작: 화면(dist/)과 글꼴·라이브러리가 모두 EXE 안에 들어 있음
 // - 파일은 file:// 로 열리므로 vite.config의 base는 './'
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, nativeTheme, shell } = require('electron');
 const path = require('path');
 
 app.whenReady().then(() => {
+  // Windows가 어두운 모드여도 대시보드는 밝은 화면으로 (밝은 표 위 흰 글자 문제 방지)
+  nativeTheme.themeSource = 'light';
   const win = new BrowserWindow({
     width: 1400,
     height: 900,
