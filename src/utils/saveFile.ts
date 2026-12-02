@@ -60,6 +60,24 @@ export async function saveFile(data: Blob, filename: string): Promise<SaveOutcom
       // unavailable 등: 아래 일반 다운로드로
     }
   }
+  // Electron(EXE) · 크롬: 저장 위치를 고르는 창 (취소하면 저장 안 함)
+  const picker = (window as unknown as { showSaveFilePicker?: (o: unknown) => Promise<FileSystemFileHandleLike> }).showSaveFilePicker;
+  if (typeof picker === 'function' && window.self === window.top) {
+    try {
+      const ext = (name.match(/\.([a-z0-9]+)$/i)?.[1] ?? '').toLowerCase();
+      const handle = await picker({
+        suggestedName: name,
+        types: ext ? [{ description: ext.toUpperCase(), accept: { [MIME[ext] ?? 'application/octet-stream']: [`.${ext}`] } }] : undefined,
+      });
+      const w = await handle.createWritable();
+      await w.write(data);
+      await w.close();
+      return 'saved';
+    } catch (err) {
+      if ((err as { name?: string } | null)?.name === 'AbortError') return 'declined';
+      console.warn('저장 창 사용 실패 → 일반 다운로드', err);
+    }
+  }
   try {
     anchorDownload(data, name);
     return 'saved';
@@ -68,3 +86,10 @@ export async function saveFile(data: Blob, filename: string): Promise<SaveOutcom
     return 'failed';
   }
 }
+
+type FileSystemFileHandleLike = { createWritable: () => Promise<{ write: (d: Blob) => Promise<void>; close: () => Promise<void> }> };
+const MIME: Record<string, string> = {
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  png: 'image/png',
+  csv: 'text/csv',
+};

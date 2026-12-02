@@ -5,6 +5,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // file:// (Electron · 오프라인 HTML)로 열리므로 상대 경로
+    base: './',
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

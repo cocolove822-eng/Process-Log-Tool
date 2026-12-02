@@ -1,0 +1,46 @@
+name: Build Windows EXE
+
+# 인터넷 없는(클린룸) Windows PC용 portable EXE를 빌드해서 Actions의 Artifacts로 올림
+on:
+  push:
+    branches: [main, feat/ctcl-matcher-reverse]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Copy icons
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          Copy-Item resources/icon.ico build/icon.ico -Force
+          Copy-Item resources/icon.png build/icon.png -Force
+
+      - run: npx electron-builder --win portable --x64 --publish never
+
+      - name: SHA256
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash release/PECVD_Log_Tool.exe -Algorithm SHA256).Hash
+          "SHA256: $h" | Tee-Object -FilePath release/SHA256.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PECVD_Log_Tool
+          path: |
+            release/PECVD_Log_Tool.exe
+            release/SHA256.txt
+          retention-days: 90
+          compression-level: 0

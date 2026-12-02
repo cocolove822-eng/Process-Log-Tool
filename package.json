@@ -1,14 +1,19 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "0.0.0",
+  "description": "PECVD Process Log 분석 Tool",
+  "author": "H&iruja",
+  "version": "1.0.0",
   "type": "module",
+  "main": "main.cjs",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "electron": "electron .",
+    "dist:win": "vite build && electron-builder --win portable --x64 --publish never"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -21,6 +26,7 @@
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "papaparse": "^5.7.0",
+    "pretendard": "^1.3.9",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "uplot": "^1.6.32",
@@ -34,9 +40,33 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
+    "electron": "45.3.2",
+    "electron-builder": "26.18.1",
     "esbuild": "^0.25.0",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2"
+  },
+  "build": {
+    "appId": "com.hiruja.pecvd-log-tool",
+    "productName": "PECVD Process Log Tool",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": "portable",
+      "icon": "build/icon.ico"
+    },
+    "portable": {
+      "artifactName": "PECVD_Log_Tool.exe"
+    },
+    "files": [
+      "dist/**/*",
+      "!dist/assets/aistudio/**",
+      "main.cjs",
+      "build/**/*",
+      "!node_modules/**/*"
+    ]
   }
 }
