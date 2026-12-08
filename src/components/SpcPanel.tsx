@@ -351,7 +351,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
       <div className={`px-3 py-1.5 ${theme.cardHeaderBg} ${theme.cardTitleColor} border-b ${theme.cardHeaderBorder} flex flex-wrap items-center justify-between gap-2`}>
         <div className="flex items-center gap-2 flex-wrap">
           <span className="w-2 h-2 rounded-full bg-[#0EA5E9] shadow-xs" />
-          <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor} whitespace-nowrap`}>[SPC] Run별 추세 관리도</h3>
+          <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor} whitespace-nowrap`}>Run별 추세 관리도 (SPC)</h3>
         </div>
         <div className="flex items-center gap-2">
         <button
@@ -457,7 +457,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
           <>
             <div className="text-[11px] text-[#475569]">
               대상 <b className="text-[#0F172A]">{runs.length}</b> Run · 규칙에 걸린 점{' '}
-              <b className={totalFlagged ? 'text-[#DC2626]' : 'text-[#059669]'}>{totalFlagged}</b>개 · 점을 누르면 그 Run이 선택됩니다 (표·타임라인과 연동)
+              <b data-issue-count={totalFlagged} className={totalFlagged ? 'text-[#DC2626]' : 'text-[#059669]'}>{totalFlagged}</b>개 · 점을 누르면 그 Run이 선택됩니다 (표·타임라인과 연동)
             </div>
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5">
               {charts.map(c => (

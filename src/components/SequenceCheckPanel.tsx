@@ -403,7 +403,7 @@ export const SequenceCheckPanel: React.FC<{
       <div className={`px-3 py-1.5 ${theme.cardHeaderBg} ${theme.cardTitleColor} border-b ${theme.cardHeaderBorder} flex flex-wrap items-center justify-between gap-2`}>
         <div className="flex items-center gap-2 flex-wrap">
           <span className="w-2 h-2 rounded-full bg-[#0D9488] shadow-xs" />
-          <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor} whitespace-nowrap`}>[Sequence 판정] BB Mode · Specific Gas 적용 여부</h3>
+          <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor} whitespace-nowrap`}>Sequence 판정 · BB Mode · Specific Gas 적용 여부</h3>
           <span className="text-[11px] text-[#475569] font-medium whitespace-nowrap">(Log의 Step별 설정 기준 · 줄을 누르면 경계별 상세)</span>
         </div>
         <div className="flex items-center gap-2">
@@ -505,7 +505,7 @@ export const SequenceCheckPanel: React.FC<{
                         {report ? <VerdictBadge v={report.summary[k]} /> : '-'}
                       </td>
                     ))}
-                    <td className={`${td} text-center`}>{report ? <VerdictBadge v={total} /> : '-'}</td>
+                    <td data-issue={total === "warn" || total === "fail" ? total : undefined} className={`${td} text-center`}>{report ? <VerdictBadge v={total} /> : '-'}</td>
                   </tr>
                   {isOpen && report && (
                     <tr data-seq-detail={no} data-copy-skip>

@@ -158,3 +158,8 @@ body, button, input, select, textarea, code, pre, kbd, samp {
 .raw-grid > tbody > tr.raw-row-selected > td:not(.raw-hit-cell) {
   background-color: #DBEAFE !important;
 }
+
+/* 공정 종합분석: 묶음 색 줄 (카드 왼쪽 3px) */
+.dash-group-body > * {
+  border-left: 3px solid var(--grp) !important;
+}

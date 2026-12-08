@@ -256,7 +256,7 @@ export const CompareCard: React.FC<{
       <div className={`px-3 py-1.5 ${theme.cardHeaderBg} ${theme.cardTitleColor} border-b ${theme.cardHeaderBorder} flex flex-wrap items-center justify-between gap-2`}>
         <div className="flex items-center gap-2 flex-wrap">
           <span className="w-2 h-2 rounded-full bg-[#7C3AED] shadow-xs" />
-          <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor} whitespace-nowrap`}>[비교] 선택 Recipe 비교</h3>
+          <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor} whitespace-nowrap`}>선택 Recipe 비교</h3>
           <span className="text-[11px] text-[#475569] font-medium whitespace-nowrap">
             (Recipe · Monitoring · H/W Control 시점 · Parameter 신뢰성 — 기준 A와의 차이 Δ)
           </span>

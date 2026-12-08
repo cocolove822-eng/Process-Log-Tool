@@ -33,6 +33,7 @@ import { fmtHwStatus, hwBoundaryBadge, hwStatusOf, isBbEndRow } from '../utils/h
 import { normalizeCriteria } from '../utils/analyzer';
 import { interpolateCTCL } from '../utils/ctclParser';
 import { SequenceGanttVisualizer } from './SequenceGanttVisualizer';
+import { DashSections } from './DashGroups';
 import { SpcPanel } from './SpcPanel';
 import { SequenceCheckPanel } from './SequenceCheckPanel';
 import { CompareBadge, CompareBar, CompareCard, COMPARE_TINTS, resultKey } from './ComparePanel';
@@ -105,7 +106,7 @@ export const getDetectedRawName = (item: VariableDefinition, files: ParsedLogFil
 
 // ============================================================================
 // [중요/절대규칙] 모든 표 공통 "No." 및 "RCP Name" 열너비 통일 상수
-// "[Recipe Data] 공정 조건 Set 값" 표 기준: No. = 40px, RCP Name = 145px
+// "공정 조건 Set 값" 표 기준: No. = 40px, RCP Name = 145px
 // [절대 조건] 향후 어떤 패치나 기능 추가가 있더라도 '공정 종합 분석'의 모든 표는
 // 무조건 아래의 통일된 열너비와 스타일을 사용하여 100% 동일하게 렌더링됩니다.
 // ============================================================================
@@ -627,13 +628,13 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
     }
     if (level === 'alarm') {
       return (
-        <span className="inline-flex items-center justify-center text-[#991B1B] font-bold font-sans tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-[#FECACA] border border-[#F87171] shadow-2xs leading-none">
+        <span data-issue="alarm" className="inline-flex items-center justify-center text-[#991B1B] font-bold font-sans tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-[#FECACA] border border-[#F87171] shadow-2xs leading-none">
           {valStr}
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center justify-center text-[#92400E] font-bold font-sans tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-[#FDE68A] border border-[#F59E0B] shadow-2xs leading-none">
+      <span data-issue="warning" className="inline-flex items-center justify-center text-[#92400E] font-bold font-sans tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-[#FDE68A] border border-[#F59E0B] shadow-2xs leading-none">
         {valStr}
       </span>
     );
@@ -1108,6 +1109,12 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
       {/* 메인 작업 영역 (Excel 1:1 구조 1단 / 2단 / 3단 / 4단 100% Full Width) */}
       {/* ========================================================= */}
       <main className="w-full space-y-2">
+        <DashSections
+          openSignal={{ id: 'seq', n: ganttFocus }}
+          content={{
+            /* ① Recipe 확인: 비교 + Set 값 */
+            recipe: (
+              <>
         {/* 비교 선택 막대 + [비교] 카드 (2개 이상 고르면) */}
         <CompareBar
           results={results}
@@ -1128,19 +1135,6 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
         />
 
         {/* --------------------------------------------------------- */}
-        {/* 공정 시퀀스 인터랙티브 간트 타임라인 (Gantt Visualizer) */}
-        {/* 맨 위 배치 & 기본 접힘 상태 */}
-        {/* --------------------------------------------------------- */}
-        <SequenceGanttVisualizer
-          results={results}
-          settings={settings}
-          files={files}
-          externalSelectedRunIdx={selectedRunIdx}
-          onSelectRunIdx={onSelectRunIdx}
-          focusSignal={ganttFocus}
-        />
-
-        {/* --------------------------------------------------------- */}
         {/* ① 1단: [공정 조건 Set 값 테이블] */}
         {/* Toss Dark Style & Category Accent System */}
         {/* --------------------------------------------------------- */}
@@ -1149,7 +1143,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
             <div className="flex items-center gap-2 flex-wrap">
               <span className="w-2 h-2 rounded-full bg-[#3182F6] shadow-xs shrink-0" />
               <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor} whitespace-nowrap`}>
-                [Recipe Data] 공정 조건 Set 값
+                공정 조건 Set 값
               </h3>
 
               {/* 구분선 */}
@@ -1508,6 +1502,11 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
             </div>
         </section>
 
+              </>
+            ),
+            /* ② 공정 결과: 실제 값 + 신뢰성 */
+            result: (
+              <>
         {/* --------------------------------------------------------- */}
         {/* ② [Monitoring Data] 공정 조건 실제값 */}
         {/* Toss Tech Slate Theme */}
@@ -1518,7 +1517,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
               <span className="w-2 h-2 rounded-full bg-[#3182F6] shadow-xs" />
               <div className="flex items-center gap-2">
                 <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor}`}>
-                  [Monitoring Data] 공정 중 실제 값
+                  공정 중 실제 값
                 </h3>
               </div>
             </div>
@@ -1560,7 +1559,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     기본 정보
                   </th>
                   <th colSpan={11} className={TINT_FIXED_TH1}>
-                    <div className="text-[11px] font-bold font-sans tracking-tight text-[#0F172A]">[Monitoring Data] 공정 조건 실제값</div>
+                    <div className="text-[11px] font-bold font-sans tracking-tight text-[#0F172A]">공정 중 실제 값</div>
                     <div className="text-[10px] text-[#475569] font-medium font-sans tracking-tight">Depo Step (RF Stable Time 후 ~ RF Ramp Down 전)</div>
                   </th>
                 </tr>
@@ -1724,304 +1723,6 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
         </section>
 
         {/* --------------------------------------------------------- */}
-        {/* ③ 중간단: [H/W Control 시점 분석 종합표] (Start & End) */}
-        {/* Industrial Deep Slate & Titanium Metal Theme */}
-        {/* --------------------------------------------------------- */}
-        <section className={`${theme.cardBg} border ${theme.cardBorder} ${theme.cardRadius} overflow-hidden ${theme.cardShadow} transition-colors`}>
-          <div className={`px-3 py-1.5 ${theme.cardHeaderBg} ${theme.cardTitleColor} border-b ${theme.cardHeaderBorder} flex flex-wrap items-center justify-between gap-2`}>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="w-2 h-2 rounded-full bg-[#3182F6] shadow-xs" />
-              <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor}`}>
-                [Monitoring Data] H/W Control 시점 분석
-              </h3>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => handleCopy('hw-timing-table', hwTimingHeaders, visRows(hwTimingRows))}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold ${theme.btnSecondary} rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer`}
-              >
-                {copiedTable === 'hw-timing-table' ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-[#059669]" />
-                    <span className="text-[#059669]">복사 완료</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5 text-[#8B95A1]" />
-                    <span>데이터 복사</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-
-
-          {/* ============================================================== */}
-          {/* 전체 채널 상세 뷰 (24열) - [Monitoring Data] 공정 중 실제 값과 디자인 100% 동일 */}
-          {/* ============================================================== */}
-          <div className="w-full overflow-x-auto scrollbar-thin max-h-[460px]">
-              <table className={`pd-grid w-full text-center border-collapse font-sans whitespace-nowrap text-[11px] border ${theme.tableBorder} table-fixed`} style={{ tableLayout: 'fixed' }}>
-                <colgroup>
-                  <col style={TABLE_COL_NO_STYLE} />
-                  <col style={TABLE_COL_RCP_STYLE} />
-                  {/* 나머지 26개 열 전부 균등 분할 */}
-                  {Array.from({ length: 26 }).map((_, idx) => (
-                    <col key={idx} style={{ width: `${100 / 26}%`, minWidth: '44px' }} />
-                  ))}
-                </colgroup>
-                <thead className="sticky top-0 z-30 border-b border-slate-400 text-[11px] font-bold font-sans">
-                  {/* Top Level Category Row 0 */}
-                  <tr className="border-b border-slate-400">
-                    <th colSpan={2} style={{ width: '185px' }} className={TINT_FIXED_TH1}>
-                      기본 정보
-                    </th>
-                    <th colSpan={12} className={TINT_RF_TH1}>
-                      <div className="text-[11px] font-bold font-sans tracking-tight text-[#1E3A8A]">H/W Control Start 시점 <span className="text-[10px] text-[#475569] font-normal">(sec)</span></div>
-                      <div className="text-[10px] text-[#475569] font-medium font-sans tracking-tight">(0.0sec = Step 시작)</div>
-                    </th>
-                    <th colSpan={14} className={TINT_HEAT_TH1}>
-                      <div className="text-[11px] font-bold font-sans tracking-tight text-[#9F1239]">H/W Control End 시점 <span className="text-[10px] text-[#475569] font-normal">(sec)</span></div>
-                      <div className="text-[10px] text-[#475569] font-medium font-sans tracking-tight">
-                        (0.0sec = RF Power Off(RF On 신호){results.some(r => isBbEndRow(r.hwEndRF)) ? ' · BB 행은 Step 전환 시점' : ''} · Step 전환 = RF Off 후 다음 Step까지)
-                      </div>
-                    </th>
-                  </tr>
-
-                  {/* Tier 1 Header */}
-                  <tr className="border-b border-slate-400">
-                    <th rowSpan={3} style={TABLE_COL_NO_STYLE} className={TABLE_TH_NO_CLASS}>No.</th>
-                    <th rowSpan={3} style={TABLE_COL_RCP_STYLE} className={TABLE_TH_RCP_CLASS}>RCP Name</th>
-                    {/* Start: Depo. Stable (7 cols) */}
-                    <th colSpan={7} className={TINT_RF_TH1}>Depo. Stable</th>
-                    {/* Start: Depo. Power (1 col) */}
-                    <th colSpan={1} className={TINT_RF_TH1}>Depo.</th>
-                    {/* Start: PL Stable (3 cols) */}
-                    <th colSpan={3} className={TINT_RF_TH1}>PL Stable</th>
-                    {/* Start: PL Power (1 col) */}
-                    <th colSpan={1} className={TINT_RF_TH1}>PL Step</th>
-                    {/* End: Depo. (8 cols) */}
-                    <th colSpan={9} className={TINT_HEAT_TH1}>Depo. Step</th>
-                    {/* End: PL (5 cols) */}
-                    <th colSpan={5} className={TINT_HEAT_TH1}>PL Step</th>
-                  </tr>
-
-                  {/* Tier 2 Header - Subtle Parameter Sub-headers */}
-                  <tr className="border-b border-slate-400 text-[11px] font-sans font-semibold text-[#1E293B]">
-                    {/* Start Depo. Stable */}
-                    <th className={TINT_RF_TH2}>{getAlias('ar', 'Ar')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('n2o', 'N2O')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('nh3', 'NH3')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('pn2', 'PN2')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('h2', 'H2')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('sih4', 'SiH4')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('tv_mode', 'T/V')}</th>
-                    {/* Start Depo. Power */}
-                    <th className={`${TINT_RF_TH2} font-bold text-[#1E3A8A]`}>{getAlias('rf_power', 'Power')}</th>
-                    {/* Start PL Stable */}
-                    <th className={TINT_RF_TH2}>{getAlias('ar', 'Ar')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('h2', 'H2')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('tv_mode', 'T/V')}</th>
-                    {/* Start PL Power */}
-                    <th className={`${TINT_RF_TH2} font-bold text-[#1E3A8A]`}>{getAlias('rf_power', 'Power')}</th>
-                    {/* End Depo. */}
-                    <th className={`${TINT_HEAT_TH2} font-bold text-[#9F1239]`}>{getAlias('rf_power', 'Power')}</th>
-                    <th className={`${TINT_HEAT_TH2} leading-tight`} data-hw-offstep title="RF Off(0.0초) 후 다음 Step으로 넘어가기까지 걸린 시간">Step<br />전환</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('tv_mode', 'T/V')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('sih4', 'SiH4')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('ar', 'Ar')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('n2o', 'N2O')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('nh3', 'NH3')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('pn2', 'PN2')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('h2', 'H2')}</th>
-                    {/* End PL */}
-                    <th className={`${TINT_HEAT_TH2} font-bold text-[#9F1239]`}>{getAlias('rf_power', 'Power')}</th>
-                    <th className={`${TINT_HEAT_TH2} leading-tight`} data-hw-offstep title="RF Off(0.0초) 후 다음 Step으로 넘어가기까지 걸린 시간">Step<br />전환</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('tv_mode', 'T/V')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('ar', 'Ar')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('h2', 'H2')}</th>
-                  </tr>
-
-                  {/* Tier 3 Header with Units */}
-                  <tr className="bg-[#E2E8F0] font-sans text-[10px] font-semibold border-b border-slate-400 text-[#334155]">
-                    {/* Start Depo. Stable Units */}
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    {/* Start Depo. Power Unit */}
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    {/* Start PL Stable Units */}
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    {/* Start PL Power Unit */}
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    {/* End Depo. Units */}
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    {/* End PL Units */}
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                    <th className={TINT_UNIT_TH}>(sec)</th>
-                  </tr>
-                </thead>
-                <tbody className={`font-sans tabular-nums text-[11px] ${theme.tableCellTextColor}`}>
-                  {results.map((r, idx) => {
-                    const s = r.hwStart;
-                    const e = r.hwEndRF;
-                    const bbBadge = hwBoundaryBadge(s, e);
-                    const isMulti = r.totalDepoStepsInFile && r.totalDepoStepsInFile > 1;
-                    const isSelected = selectedRunIdx === idx;
-                    if (hideRow(idx)) return null;
-
-                    const renderCleanTd = (
-                      val: number | null | undefined,
-                      isLast = false,
-                      isAlarm = false,
-                      isWarn = false,
-                      status?: 'keep' | 'trans',
-                      actReach?: number | null
-                    ) => {
-                      const formatted = fmtSec(val, true);
-                      const cellStyle = getSelectedTdStyle(isSelected, false, isLast);
-
-                      // BB / 연속 Depo: '유지'·'전환' 칸은 주의·경보 판정 제외
-                      if (status) {
-                        return (
-                          <td
-                            className={`py-1 px-0.5 border ${theme.tableCellBorder} text-center align-middle font-sans tabular-nums text-[11px] whitespace-nowrap`}
-                            style={cellStyle}
-                            title={
-                              status === 'keep'
-                                ? '다른 Step으로 끊기지 않고 이어짐 (판정 제외)'
-                                : `Act 도달 ${actReach !== null && actReach !== undefined && isFinite(actReach) ? actReach.toFixed(1) : '-'}초`
-                            }
-                          >
-                            <span
-                              className={`inline-flex items-center justify-center px-1 py-[1px] rounded border text-[10px] font-semibold leading-none ${
-                                status === 'keep'
-                                  ? 'bg-slate-100 border-slate-300 text-slate-500 dark:bg-slate-700 dark:border-slate-500 dark:text-slate-300'
-                                  : 'bg-sky-50 border-sky-300 text-sky-800 dark:bg-sky-900/40 dark:border-sky-600 dark:text-sky-200'
-                              }`}
-                            >
-                              {fmtHwStatus(status, val)}
-                            </span>
-                          </td>
-                        );
-                      }
-
-                      return (
-                        <td
-                          className={`py-1 px-0.5 border ${theme.tableCellBorder} text-center align-middle font-sans tabular-nums text-[11px] font-bold text-slate-900 whitespace-nowrap`}
-                          style={cellStyle}
-                        >
-                          {isAlarm || isWarn ? (
-                            renderAlarmSpan(formatted, isAlarm ? 'alarm' : 'warning')
-                          ) : (
-                            <span className="font-bold font-sans text-slate-900 dark:text-slate-100">{formatted}</span>
-                          )}
-                        </td>
-                      );
-                    };
-
-                    return (
-                      <tr
-                        key={r.resultId || `${r.fileId}_${r.depoStep}_${idx}`}
-                        onClick={e => handleRowClick(e, idx, isSelected)}
-                        style={rowTint(idx, isSelected)}
-                        className={`transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#E0ECFF]'
-                            : isMulti
-                              ? theme.subRowBg
-                              : (idx % 2 === 0 ? theme.tableRowBg : theme.tableRowAltBg)
-                        } ${theme.tableRowHover}`}
-                      >
-                        <td style={getSelectedTdStyle(isSelected, true, false, TABLE_COL_NO_STYLE)} className={`${TABLE_TD_NO_CLASS} ${NO_CELL_LINK_CLASS}`} data-no-cell onClick={e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && onToggleCompare) { onToggleCompare(resultKey(r)); return; } focusTimeline(idx); }} title="눌러서 이 Recipe의 공정 Sequence 타임라인 보기 · Ctrl + 클릭 = 비교에 추가·빼기">
-                          {isMulti ? (
-                            <span className={`inline-block px-1.5 py-0.5 rounded ${theme.subRowBadge} font-mono font-bold text-[10px]`}>
-                              {s.no}
-                            </span>
-                          ) : (
-                            <span className="font-bold">{s.no}</span>
-                          )}
-                        </td>
-                        <td style={getSelectedTdStyle(isSelected, false, false, TABLE_COL_RCP_STYLE)} className={TABLE_TD_RCP_CLASS} title={s.rcpName}>
-                          <div className="flex items-center gap-1 justify-start text-left truncate px-0.5"><CompareBadge slot={slotOf(idx)} />
-                            <span className="truncate">{s.rcpName}</span>
-                            {isMulti && (
-                              <span className={`text-[9px] px-1 py-0.2 rounded ${theme.subRowBadge} font-mono font-medium shrink-0`}>
-                                Depo {r.subIndex}
-                              </span>
-                            )}
-                            {bbBadge && (
-                              <span
-                                title={bbBadge.title}
-                                className="text-[9px] px-1 py-0.2 rounded bg-sky-100 text-sky-800 border border-sky-300 dark:bg-sky-900/50 dark:text-sky-200 dark:border-sky-600 font-mono font-bold shrink-0 cursor-help"
-                              >
-                                {bbBadge.label}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        {/* Start Depo. Stable (7 cols) */}
-                        {renderCleanTd(s.depoStable_pyroAr, false, false, false, hwStatusOf(s, 'depoStable_pyroAr'))}
-                        {renderCleanTd(s.depoStable_pyroN2O, false, false, false, hwStatusOf(s, 'depoStable_pyroN2O'))}
-                        {renderCleanTd(s.depoStable_pyroNH3, false, false, false, hwStatusOf(s, 'depoStable_pyroNH3'))}
-                        {renderCleanTd(s.depoStable_pyroPN2, false, false, false, hwStatusOf(s, 'depoStable_pyroPN2'))}
-                        {renderCleanTd(s.depoStable_pyroH2, false, false, false, hwStatusOf(s, 'depoStable_pyroH2'))}
-                        {renderCleanTd(s.depoStable_pyroSiH4, false, false, false, hwStatusOf(s, 'depoStable_pyroSiH4'))}
-                        {renderCleanTd(s.depoStable_tvCtrlMode, false, false, false, hwStatusOf(s, 'depoStable_tvCtrlMode'))}
-                        {/* Start Depo. Power (1 col) */}
-                        {renderCleanTd(s.depo_rfForwardAct, false, false, false, hwStatusOf(s, 'depo_rfForwardAct'))}
-                        {/* Start PL Stable (3 cols) */}
-                        {renderCleanTd(s.plStable_pyroAr)}
-                        {renderCleanTd(s.plStable_pyroH2)}
-                        {renderCleanTd(s.plStable_tvCtrlMode)}
-                        {/* Start PL Power (1 col) */}
-                        {renderCleanTd(s.pl_rfForwardAct)}
-                        {/* End Depo. Step (8 cols) */}
-                        {renderCleanTd(e.depo_rfForwardAct, false, false, false, hwStatusOf(e, 'depo_rfForwardAct'), e.actReach?.depo_rfForwardAct)}
-                        {renderCleanTd(e.depo_rfOffToStep)}
-                        {renderCleanTd(e.depo_tvCtrlMode, false, false, e.depo_tvCtrlMode !== null && e.depo_tvCtrlMode > 3.0, hwStatusOf(e, 'depo_tvCtrlMode'), e.actReach?.depo_tvCtrlMode)}
-                        {renderCleanTd(e.depo_pyroSiH4, false, e.depo_pyroSiH4 !== null && e.depo_pyroSiH4 > 0.1, false, hwStatusOf(e, 'depo_pyroSiH4'))}
-                        {renderCleanTd(e.depo_pyroAr, false, false, false, hwStatusOf(e, 'depo_pyroAr'))}
-                        {renderCleanTd(e.depo_pyroN2O, false, false, false, hwStatusOf(e, 'depo_pyroN2O'))}
-                        {renderCleanTd(e.depo_pyroNH3, false, false, false, hwStatusOf(e, 'depo_pyroNH3'))}
-                        {renderCleanTd(e.depo_pyroPN2, false, false, false, hwStatusOf(e, 'depo_pyroPN2'))}
-                        {renderCleanTd(e.depo_pyroH2, false, false, false, hwStatusOf(e, 'depo_pyroH2'))}
-                        {/* End PL Step (4 cols) */}
-                        {renderCleanTd(e.pl_rfForwardAct)}
-                        {renderCleanTd(e.pl_rfOffToStep)}
-                        {renderCleanTd(e.pl_tvCtrlMode, false, false, e.pl_tvCtrlMode !== null && e.pl_tvCtrlMode > 5.0)}
-                        {renderCleanTd(e.pl_pyroAr)}
-                        {renderCleanTd(e.pl_pyroH2, true)}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-        </section>
-
-        {/* ③-2 [Sequence 판정] BB Mode · Specific Gas 적용 여부 (H/W Control 바로 아래) */}
-        <SequenceCheckPanel results={results} files={files} selectedRunIdx={selectedRunIdx} onSelectRunIdx={onSelectRunIdx} />
-
-        {/* --------------------------------------------------------- */}
         {/* --------------------------------------------------------- */}
         {/* ④ 4단: [편차 & Uniformity 판정] (100% Full Width) */}
         {/* Toss Tech Slate Theme - 표 1, 2, 3과 양식 100% 통일 */}
@@ -2031,7 +1732,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#7C3AED] shadow-xs" />
               <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor}`}>
-                [Monitoring Data] 공정 Parameter 신뢰성 분석
+                공정 Parameter 신뢰성 분석
               </h3>
             </div>
 
@@ -2569,6 +2270,322 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
           </div>
         </section>
 
+              </>
+            ),
+            /* ③ Sequence·Timing: 타임라인 + H/W Control + Sequence 판정 + Delay */
+            seq: (
+              <>
+        {/* --------------------------------------------------------- */}
+        {/* 공정 시퀀스 인터랙티브 간트 타임라인 (Gantt Visualizer) */}
+        {/* 맨 위 배치 & 기본 접힘 상태 */}
+        {/* --------------------------------------------------------- */}
+        <SequenceGanttVisualizer
+          results={results}
+          settings={settings}
+          files={files}
+          externalSelectedRunIdx={selectedRunIdx}
+          onSelectRunIdx={onSelectRunIdx}
+          focusSignal={ganttFocus}
+        />
+
+        {/* --------------------------------------------------------- */}
+        {/* ③ 중간단: [H/W Control 시점 분석 종합표] (Start & End) */}
+        {/* Industrial Deep Slate & Titanium Metal Theme */}
+        {/* --------------------------------------------------------- */}
+        <section className={`${theme.cardBg} border ${theme.cardBorder} ${theme.cardRadius} overflow-hidden ${theme.cardShadow} transition-colors`}>
+          <div className={`px-3 py-1.5 ${theme.cardHeaderBg} ${theme.cardTitleColor} border-b ${theme.cardHeaderBorder} flex flex-wrap items-center justify-between gap-2`}>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="w-2 h-2 rounded-full bg-[#3182F6] shadow-xs" />
+              <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor}`}>
+                H/W Control 시점 분석
+              </h3>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => handleCopy('hw-timing-table', hwTimingHeaders, visRows(hwTimingRows))}
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold ${theme.btnSecondary} rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer`}
+              >
+                {copiedTable === 'hw-timing-table' ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-[#059669]" />
+                    <span className="text-[#059669]">복사 완료</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5 text-[#8B95A1]" />
+                    <span>데이터 복사</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+
+
+          {/* ============================================================== */}
+          {/* 전체 채널 상세 뷰 (24열) - 공정 중 실제 값과 디자인 100% 동일 */}
+          {/* ============================================================== */}
+          <div className="w-full overflow-x-auto scrollbar-thin max-h-[460px]">
+              <table className={`pd-grid w-full text-center border-collapse font-sans whitespace-nowrap text-[11px] border ${theme.tableBorder} table-fixed`} style={{ tableLayout: 'fixed' }}>
+                <colgroup>
+                  <col style={TABLE_COL_NO_STYLE} />
+                  <col style={TABLE_COL_RCP_STYLE} />
+                  {/* 나머지 26개 열 전부 균등 분할 */}
+                  {Array.from({ length: 26 }).map((_, idx) => (
+                    <col key={idx} style={{ width: `${100 / 26}%`, minWidth: '44px' }} />
+                  ))}
+                </colgroup>
+                <thead className="sticky top-0 z-30 border-b border-slate-400 text-[11px] font-bold font-sans">
+                  {/* Top Level Category Row 0 */}
+                  <tr className="border-b border-slate-400">
+                    <th colSpan={2} style={{ width: '185px' }} className={TINT_FIXED_TH1}>
+                      기본 정보
+                    </th>
+                    <th colSpan={12} className={TINT_RF_TH1}>
+                      <div className="text-[11px] font-bold font-sans tracking-tight text-[#1E3A8A]">H/W Control Start 시점 <span className="text-[10px] text-[#475569] font-normal">(sec)</span></div>
+                      <div className="text-[10px] text-[#475569] font-medium font-sans tracking-tight">(0.0sec = Step 시작)</div>
+                    </th>
+                    <th colSpan={14} className={TINT_HEAT_TH1}>
+                      <div className="text-[11px] font-bold font-sans tracking-tight text-[#9F1239]">H/W Control End 시점 <span className="text-[10px] text-[#475569] font-normal">(sec)</span></div>
+                      <div className="text-[10px] text-[#475569] font-medium font-sans tracking-tight">
+                        (0.0sec = RF Power Off(RF On 신호){results.some(r => isBbEndRow(r.hwEndRF)) ? ' · BB 행은 Step 전환 시점' : ''} · Step 전환 = RF Off 후 다음 Step까지)
+                      </div>
+                    </th>
+                  </tr>
+
+                  {/* Tier 1 Header */}
+                  <tr className="border-b border-slate-400">
+                    <th rowSpan={3} style={TABLE_COL_NO_STYLE} className={TABLE_TH_NO_CLASS}>No.</th>
+                    <th rowSpan={3} style={TABLE_COL_RCP_STYLE} className={TABLE_TH_RCP_CLASS}>RCP Name</th>
+                    {/* Start: Depo. Stable (7 cols) */}
+                    <th colSpan={7} className={TINT_RF_TH1}>Depo. Stable</th>
+                    {/* Start: Depo. Power (1 col) */}
+                    <th colSpan={1} className={TINT_RF_TH1}>Depo.</th>
+                    {/* Start: PL Stable (3 cols) */}
+                    <th colSpan={3} className={TINT_RF_TH1}>PL Stable</th>
+                    {/* Start: PL Power (1 col) */}
+                    <th colSpan={1} className={TINT_RF_TH1}>PL Step</th>
+                    {/* End: Depo. (8 cols) */}
+                    <th colSpan={9} className={TINT_HEAT_TH1}>Depo. Step</th>
+                    {/* End: PL (5 cols) */}
+                    <th colSpan={5} className={TINT_HEAT_TH1}>PL Step</th>
+                  </tr>
+
+                  {/* Tier 2 Header - Subtle Parameter Sub-headers */}
+                  <tr className="border-b border-slate-400 text-[11px] font-sans font-semibold text-[#1E293B]">
+                    {/* Start Depo. Stable */}
+                    <th className={TINT_RF_TH2}>{getAlias('ar', 'Ar')}</th>
+                    <th className={TINT_RF_TH2}>{getAlias('n2o', 'N2O')}</th>
+                    <th className={TINT_RF_TH2}>{getAlias('nh3', 'NH3')}</th>
+                    <th className={TINT_RF_TH2}>{getAlias('pn2', 'PN2')}</th>
+                    <th className={TINT_RF_TH2}>{getAlias('h2', 'H2')}</th>
+                    <th className={TINT_RF_TH2}>{getAlias('sih4', 'SiH4')}</th>
+                    <th className={TINT_RF_TH2}>{getAlias('tv_mode', 'T/V')}</th>
+                    {/* Start Depo. Power */}
+                    <th className={`${TINT_RF_TH2} font-bold text-[#1E3A8A]`}>{getAlias('rf_power', 'Power')}</th>
+                    {/* Start PL Stable */}
+                    <th className={TINT_RF_TH2}>{getAlias('ar', 'Ar')}</th>
+                    <th className={TINT_RF_TH2}>{getAlias('h2', 'H2')}</th>
+                    <th className={TINT_RF_TH2}>{getAlias('tv_mode', 'T/V')}</th>
+                    {/* Start PL Power */}
+                    <th className={`${TINT_RF_TH2} font-bold text-[#1E3A8A]`}>{getAlias('rf_power', 'Power')}</th>
+                    {/* End Depo. */}
+                    <th className={`${TINT_HEAT_TH2} font-bold text-[#9F1239]`}>{getAlias('rf_power', 'Power')}</th>
+                    <th className={`${TINT_HEAT_TH2} leading-tight`} data-hw-offstep title="RF Off(0.0초) 후 다음 Step으로 넘어가기까지 걸린 시간">Step<br />전환</th>
+                    <th className={TINT_HEAT_TH2}>{getAlias('tv_mode', 'T/V')}</th>
+                    <th className={TINT_HEAT_TH2}>{getAlias('sih4', 'SiH4')}</th>
+                    <th className={TINT_HEAT_TH2}>{getAlias('ar', 'Ar')}</th>
+                    <th className={TINT_HEAT_TH2}>{getAlias('n2o', 'N2O')}</th>
+                    <th className={TINT_HEAT_TH2}>{getAlias('nh3', 'NH3')}</th>
+                    <th className={TINT_HEAT_TH2}>{getAlias('pn2', 'PN2')}</th>
+                    <th className={TINT_HEAT_TH2}>{getAlias('h2', 'H2')}</th>
+                    {/* End PL */}
+                    <th className={`${TINT_HEAT_TH2} font-bold text-[#9F1239]`}>{getAlias('rf_power', 'Power')}</th>
+                    <th className={`${TINT_HEAT_TH2} leading-tight`} data-hw-offstep title="RF Off(0.0초) 후 다음 Step으로 넘어가기까지 걸린 시간">Step<br />전환</th>
+                    <th className={TINT_HEAT_TH2}>{getAlias('tv_mode', 'T/V')}</th>
+                    <th className={TINT_HEAT_TH2}>{getAlias('ar', 'Ar')}</th>
+                    <th className={TINT_HEAT_TH2}>{getAlias('h2', 'H2')}</th>
+                  </tr>
+
+                  {/* Tier 3 Header with Units */}
+                  <tr className="bg-[#E2E8F0] font-sans text-[10px] font-semibold border-b border-slate-400 text-[#334155]">
+                    {/* Start Depo. Stable Units */}
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    {/* Start Depo. Power Unit */}
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    {/* Start PL Stable Units */}
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    {/* Start PL Power Unit */}
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    {/* End Depo. Units */}
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    {/* End PL Units */}
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                    <th className={TINT_UNIT_TH}>(sec)</th>
+                  </tr>
+                </thead>
+                <tbody className={`font-sans tabular-nums text-[11px] ${theme.tableCellTextColor}`}>
+                  {results.map((r, idx) => {
+                    const s = r.hwStart;
+                    const e = r.hwEndRF;
+                    const bbBadge = hwBoundaryBadge(s, e);
+                    const isMulti = r.totalDepoStepsInFile && r.totalDepoStepsInFile > 1;
+                    const isSelected = selectedRunIdx === idx;
+                    if (hideRow(idx)) return null;
+
+                    const renderCleanTd = (
+                      val: number | null | undefined,
+                      isLast = false,
+                      isAlarm = false,
+                      isWarn = false,
+                      status?: 'keep' | 'trans',
+                      actReach?: number | null
+                    ) => {
+                      const formatted = fmtSec(val, true);
+                      const cellStyle = getSelectedTdStyle(isSelected, false, isLast);
+
+                      // BB / 연속 Depo: '유지'·'전환' 칸은 주의·경보 판정 제외
+                      if (status) {
+                        return (
+                          <td
+                            className={`py-1 px-0.5 border ${theme.tableCellBorder} text-center align-middle font-sans tabular-nums text-[11px] whitespace-nowrap`}
+                            style={cellStyle}
+                            title={
+                              status === 'keep'
+                                ? '다른 Step으로 끊기지 않고 이어짐 (판정 제외)'
+                                : `Act 도달 ${actReach !== null && actReach !== undefined && isFinite(actReach) ? actReach.toFixed(1) : '-'}초`
+                            }
+                          >
+                            <span
+                              className={`inline-flex items-center justify-center px-1 py-[1px] rounded border text-[10px] font-semibold leading-none ${
+                                status === 'keep'
+                                  ? 'bg-slate-100 border-slate-300 text-slate-500 dark:bg-slate-700 dark:border-slate-500 dark:text-slate-300'
+                                  : 'bg-sky-50 border-sky-300 text-sky-800 dark:bg-sky-900/40 dark:border-sky-600 dark:text-sky-200'
+                              }`}
+                            >
+                              {fmtHwStatus(status, val)}
+                            </span>
+                          </td>
+                        );
+                      }
+
+                      return (
+                        <td
+                          className={`py-1 px-0.5 border ${theme.tableCellBorder} text-center align-middle font-sans tabular-nums text-[11px] font-bold text-slate-900 whitespace-nowrap`}
+                          style={cellStyle}
+                        >
+                          {isAlarm || isWarn ? (
+                            renderAlarmSpan(formatted, isAlarm ? 'alarm' : 'warning')
+                          ) : (
+                            <span className="font-bold font-sans text-slate-900 dark:text-slate-100">{formatted}</span>
+                          )}
+                        </td>
+                      );
+                    };
+
+                    return (
+                      <tr
+                        key={r.resultId || `${r.fileId}_${r.depoStep}_${idx}`}
+                        onClick={e => handleRowClick(e, idx, isSelected)}
+                        style={rowTint(idx, isSelected)}
+                        className={`transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#E0ECFF]'
+                            : isMulti
+                              ? theme.subRowBg
+                              : (idx % 2 === 0 ? theme.tableRowBg : theme.tableRowAltBg)
+                        } ${theme.tableRowHover}`}
+                      >
+                        <td style={getSelectedTdStyle(isSelected, true, false, TABLE_COL_NO_STYLE)} className={`${TABLE_TD_NO_CLASS} ${NO_CELL_LINK_CLASS}`} data-no-cell onClick={e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && onToggleCompare) { onToggleCompare(resultKey(r)); return; } focusTimeline(idx); }} title="눌러서 이 Recipe의 공정 Sequence 타임라인 보기 · Ctrl + 클릭 = 비교에 추가·빼기">
+                          {isMulti ? (
+                            <span className={`inline-block px-1.5 py-0.5 rounded ${theme.subRowBadge} font-mono font-bold text-[10px]`}>
+                              {s.no}
+                            </span>
+                          ) : (
+                            <span className="font-bold">{s.no}</span>
+                          )}
+                        </td>
+                        <td style={getSelectedTdStyle(isSelected, false, false, TABLE_COL_RCP_STYLE)} className={TABLE_TD_RCP_CLASS} title={s.rcpName}>
+                          <div className="flex items-center gap-1 justify-start text-left truncate px-0.5"><CompareBadge slot={slotOf(idx)} />
+                            <span className="truncate">{s.rcpName}</span>
+                            {isMulti && (
+                              <span className={`text-[9px] px-1 py-0.2 rounded ${theme.subRowBadge} font-mono font-medium shrink-0`}>
+                                Depo {r.subIndex}
+                              </span>
+                            )}
+                            {bbBadge && (
+                              <span
+                                title={bbBadge.title}
+                                className="text-[9px] px-1 py-0.2 rounded bg-sky-100 text-sky-800 border border-sky-300 dark:bg-sky-900/50 dark:text-sky-200 dark:border-sky-600 font-mono font-bold shrink-0 cursor-help"
+                              >
+                                {bbBadge.label}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        {/* Start Depo. Stable (7 cols) */}
+                        {renderCleanTd(s.depoStable_pyroAr, false, false, false, hwStatusOf(s, 'depoStable_pyroAr'))}
+                        {renderCleanTd(s.depoStable_pyroN2O, false, false, false, hwStatusOf(s, 'depoStable_pyroN2O'))}
+                        {renderCleanTd(s.depoStable_pyroNH3, false, false, false, hwStatusOf(s, 'depoStable_pyroNH3'))}
+                        {renderCleanTd(s.depoStable_pyroPN2, false, false, false, hwStatusOf(s, 'depoStable_pyroPN2'))}
+                        {renderCleanTd(s.depoStable_pyroH2, false, false, false, hwStatusOf(s, 'depoStable_pyroH2'))}
+                        {renderCleanTd(s.depoStable_pyroSiH4, false, false, false, hwStatusOf(s, 'depoStable_pyroSiH4'))}
+                        {renderCleanTd(s.depoStable_tvCtrlMode, false, false, false, hwStatusOf(s, 'depoStable_tvCtrlMode'))}
+                        {/* Start Depo. Power (1 col) */}
+                        {renderCleanTd(s.depo_rfForwardAct, false, false, false, hwStatusOf(s, 'depo_rfForwardAct'))}
+                        {/* Start PL Stable (3 cols) */}
+                        {renderCleanTd(s.plStable_pyroAr)}
+                        {renderCleanTd(s.plStable_pyroH2)}
+                        {renderCleanTd(s.plStable_tvCtrlMode)}
+                        {/* Start PL Power (1 col) */}
+                        {renderCleanTd(s.pl_rfForwardAct)}
+                        {/* End Depo. Step (8 cols) */}
+                        {renderCleanTd(e.depo_rfForwardAct, false, false, false, hwStatusOf(e, 'depo_rfForwardAct'), e.actReach?.depo_rfForwardAct)}
+                        {renderCleanTd(e.depo_rfOffToStep)}
+                        {renderCleanTd(e.depo_tvCtrlMode, false, false, e.depo_tvCtrlMode !== null && e.depo_tvCtrlMode > 3.0, hwStatusOf(e, 'depo_tvCtrlMode'), e.actReach?.depo_tvCtrlMode)}
+                        {renderCleanTd(e.depo_pyroSiH4, false, e.depo_pyroSiH4 !== null && e.depo_pyroSiH4 > 0.1, false, hwStatusOf(e, 'depo_pyroSiH4'))}
+                        {renderCleanTd(e.depo_pyroAr, false, false, false, hwStatusOf(e, 'depo_pyroAr'))}
+                        {renderCleanTd(e.depo_pyroN2O, false, false, false, hwStatusOf(e, 'depo_pyroN2O'))}
+                        {renderCleanTd(e.depo_pyroNH3, false, false, false, hwStatusOf(e, 'depo_pyroNH3'))}
+                        {renderCleanTd(e.depo_pyroPN2, false, false, false, hwStatusOf(e, 'depo_pyroPN2'))}
+                        {renderCleanTd(e.depo_pyroH2, false, false, false, hwStatusOf(e, 'depo_pyroH2'))}
+                        {/* End PL Step (4 cols) */}
+                        {renderCleanTd(e.pl_rfForwardAct)}
+                        {renderCleanTd(e.pl_rfOffToStep)}
+                        {renderCleanTd(e.pl_tvCtrlMode, false, false, e.pl_tvCtrlMode !== null && e.pl_tvCtrlMode > 5.0)}
+                        {renderCleanTd(e.pl_pyroAr)}
+                        {renderCleanTd(e.pl_pyroH2, true)}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+        </section>
+
+        {/* ③-2 [Sequence 판정] BB Mode · Specific Gas 적용 여부 (H/W Control 바로 아래) */}
+        <SequenceCheckPanel results={results} files={files} selectedRunIdx={selectedRunIdx} onSelectRunIdx={onSelectRunIdx} />
+
         {/* --------------------------------------------------------- */}
         {/* ⑤ 맨하단: [RF & Gas Delay 산출] (단독 카드 분리) */}
         {/* --------------------------------------------------------- */}
@@ -2578,7 +2595,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
               <span className="w-2 h-2 rounded-full bg-[#F97316] shadow-xs" />
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor}`}>
-                  [Monitoring Data] RF·Matcher & Gas Delay 산출
+                  RF·Matcher & Gas Delay 산출
                 </h3>
                 <span className="text-[11px] text-[#475569] font-medium font-sans">
                   (① RF Delay: RF On ➔ Act ≥ 10W | ② Matcher Delay: Act ≥ 10W ➔ Vdc ≤ -10V)
@@ -2623,7 +2640,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     기본 정보
                   </th>
                   <th colSpan={9} className={TINT_FIXED_TH1}>
-                    <div className="text-[11px] font-bold font-sans tracking-tight text-[#0F172A]">[Monitoring Data] RF·Matcher & Gas Delay 산출</div>
+                    <div className="text-[11px] font-bold font-sans tracking-tight text-[#0F172A]">RF·Matcher & Gas Delay 산출</div>
                   </th>
                 </tr>
 
@@ -2727,10 +2744,19 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
           </div>
         </section>
 
+              </>
+            ),
+            /* ④ 추세 관리: SPC */
+            trend: (
+              <>
         {/* --------------------------------------------------------- */}
         {/* ⑥ [SPC] Run별 추세 관리도 */}
         {/* --------------------------------------------------------- */}
         <SpcPanel results={results} files={files} selectedRunIdx={selectedRunIdx} onSelectRunIdx={onSelectRunIdx} />
+              </>
+            ),
+          }}
+        />
       </main>
     </div>
   );
