@@ -45,6 +45,32 @@ const niceTicks = (lo: number, hi: number, count = 5): number[] => {
   return out;
 };
 
+/** 규칙별로 걸린 점 개수 (한 점이 두 규칙에 걸리면 양쪽에 모두 셈) */
+const ruleCounts = (c: SpcChart): Record<SpcRule, number> => {
+  const out: Record<SpcRule, number> = { beyond: 0, side: 0, trend: 0 };
+  c.points.forEach(p => p.rules.forEach(r => (out[r] += 1)));
+  return out;
+};
+/** 짧은 이름 (배지용) */
+const RULE_SHORT: Record<SpcRule, string> = { beyond: '관리선 밖', side: '연속 한쪽', trend: '연속 상승·하강' };
+
+/** 규칙별 개수 배지 줄 */
+const RuleCountBadges: React.FC<{ counts: Record<SpcRule, number>; size?: 'sm' | 'md' }> = ({ counts, size = 'md' }) => (
+  <span className="inline-flex items-center gap-1">
+    {RULE_ORDER.filter(r => counts[r] > 0).map(r => (
+      <span
+        key={r}
+        data-rule-count={r}
+        className={`inline-flex items-center gap-1 rounded-full font-bold tabular-nums whitespace-nowrap ${size === 'sm' ? 'px-1.5 h-[15px] text-[9.5px]' : 'px-2 h-[18px] text-[10.5px]'}`}
+        style={{ backgroundColor: `${RULE_COLOR[r]}1A`, color: RULE_COLOR[r], border: `1px solid ${RULE_COLOR[r]}55` }}
+      >
+        {size === 'md' && <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: RULE_COLOR[r] }} />}
+        {size === 'md' ? `${RULE_SHORT[r]} ${counts[r]}` : counts[r]}
+      </span>
+    ))}
+  </span>
+);
+
 /** 관리선 값은 값보다 한 자리 더 (예: 값 59.5 · UCL 59.47 → 초과 여부가 보이게) */
 const limDigits = (d: number) => Math.min(3, d + 1);
 
@@ -77,11 +103,11 @@ const SpcChartView: React.FC<{
   }, []);
 
   const { metric, points, cl, ucl, lcl } = chart;
-  const H = 210;
-  const padL = 54;
-  const padR = 62;
-  const padT = 16;
-  const padB = 30;
+  const H = 224;
+  const padL = 52;
+  const padR = 40;
+  const padT = 12;
+  const padB = 32;
   const plotW = Math.max(40, width - padL - padR);
   const plotH = H - padT - padB;
   const n = points.length;
@@ -130,6 +156,7 @@ const SpcChartView: React.FC<{
 
   // 관리선 이름(UCL·CL·LCL): σ=0이면 CL만, 가까우면 위아래로 벌려 겹치지 않게
   const limitLabels: { y: number; text: string; color: string }[] = [];
+  // (이름 칸 색: 선 색과 같게)
   if (cl !== null && ucl !== null && lcl !== null) {
     const flat = Math.abs(ucl - lcl) < 1e-12;
     const raw = flat
@@ -139,7 +166,7 @@ const SpcChartView: React.FC<{
           { y: yOf(cl), text: 'CL', color: '#059669' },
           { y: yOf(lcl), text: 'LCL', color: '#DC2626' },
         ];
-    const GAP = 11;
+    const GAP = 15;
     // 가운데(CL) 기준으로 위·아래 이름을 밀어냄
     if (raw.length === 3) {
       raw[0].y = Math.min(raw[0].y, raw[1].y - GAP);
@@ -150,10 +177,22 @@ const SpcChartView: React.FC<{
 
   const hp = hover !== null ? points[hover] : null;
   const lineLabel = (y: number, text: string, color: string) => (
-    <text x={padL + plotW + 4} y={y + 3.5} fontSize={10} fontWeight={700} fill={color}>
-      {text}
-    </text>
+    <g>
+      <rect x={padL + plotW + 4} y={y - 7} width={text.length * 6.4 + 8} height={14} rx={4} fill="#FFFFFF" stroke={color} strokeOpacity={0.5} />
+      <text x={padL + plotW + 8} y={y + 3.5} fontSize={9.5} fontWeight={700} fill={color}>
+        {text}
+      </text>
+    </g>
   );
+  // 연속 규칙 구간 (한쪽·상승하강): 배경에 옅은 띠로 '구간 1개'임을 표시
+  const runBands = chart.segments
+    .filter(sg => sg.rule !== 'beyond' && sg.to > sg.from)
+    .map(sg => {
+      const half = n > 1 ? (plotW - innerX * 2) / (n - 1) / 2 : 0;
+      const x1 = Math.max(padL, xOf(sg.from) - half * 0.8);
+      const x2 = Math.min(padL + plotW, xOf(sg.to) + half * 0.8);
+      return { x1, x2, color: RULE_COLOR[sg.rule] };
+    });
 
   return (
     <div ref={wrapRef} className="relative w-full select-none" onMouseLeave={() => setHover(null)}>
@@ -168,23 +207,40 @@ const SpcChartView: React.FC<{
             </text>
           </>
         )}
-        {/* 눈금 */}
+        {/* 정상 범위 (LCL ~ UCL) 옅은 초록 바탕 */}
+        {cl !== null && ucl !== null && lcl !== null && ucl > lcl && (
+          <rect
+            data-spc-zone
+            x={padL}
+            y={Math.max(padT, yOf(ucl))}
+            width={plotW}
+            height={Math.max(0, Math.min(padT + plotH, yOf(lcl)) - Math.max(padT, yOf(ucl)))}
+            fill="#ECFDF5"
+            opacity={0.75}
+          />
+        )}
+        {/* 연속 규칙 구간 띠 */}
+        {runBands.map((b, i) => (
+          <rect key={`band${i}`} data-spc-runband x={b.x1} y={padT} width={Math.max(0, b.x2 - b.x1)} height={plotH} fill={b.color} opacity={0.055} />
+        ))}
+        {/* 눈금 (가로 점선만, 테두리 없이 왼쪽·아래 축) */}
         {ticks.map(t => (
           <g key={t}>
-            <line x1={padL} x2={padL + plotW} y1={yOf(t)} y2={yOf(t)} stroke="#E2E8F0" />
-            <text x={padL - 6} y={yOf(t) + 3.5} fontSize={10} textAnchor="end" fill="#64748B">
+            <line x1={padL} x2={padL + plotW} y1={yOf(t)} y2={yOf(t)} stroke="#E2E8F0" strokeDasharray="2 3" />
+            <text x={padL - 6} y={yOf(t) + 3.5} fontSize={9.5} textAnchor="end" fill="#94A3B8">
               {fmtSpc(t, Math.max(0, Math.min(metric.digits, 2)))}
             </text>
           </g>
         ))}
-        <rect x={padL} y={padT} width={plotW} height={plotH} fill="none" stroke="#CBD5E1" />
+        <line x1={padL} x2={padL} y1={padT} y2={padT + plotH} stroke="#CBD5E1" />
+        <line x1={padL} x2={padL + plotW} y1={padT + plotH} y2={padT + plotH} stroke="#CBD5E1" />
 
         {/* 관리선 */}
         {cl !== null && ucl !== null && lcl !== null && (
           <>
-            <line x1={padL} x2={padL + plotW} y1={yOf(ucl)} y2={yOf(ucl)} stroke="#DC2626" strokeWidth={1.2} strokeDasharray="5 4" />
-            <line x1={padL} x2={padL + plotW} y1={yOf(lcl)} y2={yOf(lcl)} stroke="#DC2626" strokeWidth={1.2} strokeDasharray="5 4" />
-            <line x1={padL} x2={padL + plotW} y1={yOf(cl)} y2={yOf(cl)} stroke="#059669" strokeWidth={1.4} />
+            <line x1={padL} x2={padL + plotW} y1={yOf(ucl)} y2={yOf(ucl)} stroke="#EF4444" strokeWidth={1} strokeDasharray="6 4" />
+            <line x1={padL} x2={padL + plotW} y1={yOf(lcl)} y2={yOf(lcl)} stroke="#EF4444" strokeWidth={1} strokeDasharray="6 4" />
+            <line x1={padL} x2={padL + plotW} y1={yOf(cl)} y2={yOf(cl)} stroke="#10B981" strokeWidth={1.3} />
             {limitLabels.map(l => (
               <React.Fragment key={l.text}>{lineLabel(l.y, l.text, l.color)}</React.Fragment>
             ))}
@@ -192,12 +248,12 @@ const SpcChartView: React.FC<{
         )}
 
         {/* 값 선 */}
-        {pathParts.length > 0 && <path d={pathParts.join(' ')} fill="none" stroke="#64748B" strokeWidth={1.3} />}
+        {pathParts.length > 0 && <path d={pathParts.join(' ')} fill="none" stroke="#94A3B8" strokeWidth={1.4} strokeLinejoin="round" />}
 
         {/* 가로 이름 */}
         {points.map(p =>
           p.x % labelEvery === 0 || p.x === n - 1 ? (
-            <text key={`lb${p.x}`} x={xOf(p.x)} y={H - padB + 14} fontSize={9.5} textAnchor="middle" fill="#475569">
+            <text key={`lb${p.x}`} x={xOf(p.x)} y={H - padB + 14} fontSize={9.5} textAnchor="middle" fill="#64748B">
               #{p.run.result.displayNo || p.run.result.no}
             </text>
           ) : null,
@@ -217,7 +273,7 @@ const SpcChartView: React.FC<{
             <g key={`pt${p.x}`}>
               {sel && <circle cx={cx} cy={cy} r={7.5} fill="none" stroke="#2563EB" strokeWidth={2} />}
               {hover === p.x && <circle cx={cx} cy={cy} r={6.5} fill={col} opacity={0.18} />}
-              <circle cx={cx} cy={cy} r={p.rules.length ? 4.2 : 3.4} fill={p.rules.length ? col : '#FFFFFF'} stroke={col} strokeWidth={1.6} />
+              <circle cx={cx} cy={cy} r={p.rules.length ? 4.4 : 3.3} fill={p.rules.length ? col : '#FFFFFF'} stroke={p.rules.length ? '#FFFFFF' : '#475569'} strokeWidth={p.rules.length ? 1.4 : 1.5} />
               <circle
                 data-spc-point={p.run.result.displayNo}
                 data-spc-rules={p.rules.join(",")}
@@ -303,10 +359,10 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
 
   // 항목 칩: 위반 개수 · 값 유무 (현재 대상 Run 기준)
   const chipInfo = useMemo(() => {
-    const info: Record<string, { flagged: number; hasValue: boolean }> = {};
+    const info: Record<string, { flagged: number; hasValue: boolean; counts: Record<SpcRule, number> }> = {};
     SPC_METRICS.forEach(m => {
       const c = computeSpcChart(m, runs, effBase);
-      info[m.id] = { flagged: c.flagged, hasValue: c.n > 0 };
+      info[m.id] = { flagged: c.flagged, hasValue: c.n > 0, counts: ruleCounts(c) };
     });
     return info;
   }, [runs, effBase]);
@@ -344,6 +400,14 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
   };
 
   const totalFlagged = charts.reduce((s, c) => s + c.flagged, 0);
+  const totalCounts = charts.reduce<Record<SpcRule, number>>(
+    (acc, c) => {
+      const k = ruleCounts(c);
+      RULE_ORDER.forEach(r => (acc[r] += k[r]));
+      return acc;
+    },
+    { beyond: 0, side: 0, trend: 0 },
+  );
 
   return (
     <section data-spc className={`${theme.cardBg} border ${theme.cardBorder} ${theme.cardRadius} overflow-hidden ${theme.cardShadow} transition-colors`}>
@@ -407,6 +471,15 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
           </div>
         </div>
 
+        {/* 연속 기준 이유 */}
+        <div data-spc-why className="flex items-start gap-1.5 text-[10.5px] text-[#64748B] -mt-1">
+          <Info className="w-3 h-3 mt-[2px] shrink-0 text-[#94A3B8]" />
+          <span>
+            <b className="text-[#475569]">{SPC_RUN_LENGTH}점 연속 기준</b>: 공정이 정상이면 {SPC_RUN_LENGTH}개 Run이 우연히 모두 평균 한쪽에 몰릴 확률은 약 1.6%(1/64)뿐이라, 이런 흐름은 수준 변화(Shift)·서서히 변함(Drift)
+            신호로 봅니다. 국내 현장에서 많이 쓰는 기준(JIS)이며, Run이 적은 Recipe에서도 변화를 빨리 잡습니다.
+          </span>
+        </div>
+
         {/* 항목 선택 칩 */}
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="SPC 항목">
           <span className="text-[11px] font-bold text-[#334155] mr-1 whitespace-nowrap">항목</span>
@@ -426,11 +499,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
               >
                 {on && <Check className="w-3 h-3" />}
                 {m.name}
-                {ci && ci.flagged > 0 && (
-                  <span className="min-w-[16px] h-[15px] px-1 rounded-full bg-[#DC2626] text-white text-[9.5px] leading-[15px] text-center tabular-nums">
-                    {ci.flagged}
-                  </span>
-                )}
+                {ci && ci.flagged > 0 && <RuleCountBadges counts={ci.counts} size="sm" />}
               </button>
             );
           })}
@@ -456,8 +525,12 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
         ) : (
           <>
             <div className="text-[11px] text-[#475569]">
-              대상 <b className="text-[#0F172A]">{runs.length}</b> Run · 규칙에 걸린 점{' '}
-              <b data-issue-count={totalFlagged} className={totalFlagged ? 'text-[#DC2626]' : 'text-[#059669]'}>{totalFlagged}</b>개 · 점을 누르면 그 Run이 선택됩니다 (표·타임라인과 연동)
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                대상 <b className="text-[#0F172A]">{runs.length}</b> Run · 규칙에 걸린 점
+                <span data-issue-count={totalFlagged} className="hidden" />
+                {totalFlagged ? <RuleCountBadges counts={totalCounts} /> : <b className="text-[#059669]">없음</b>}
+                · 점을 누르면 그 Run이 선택됩니다 (표·타임라인과 연동)
+              </span>
             </div>
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5">
               {charts.map(c => (
@@ -469,18 +542,15 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                       {c.metric.name}
                       <span className="text-[10.5px] font-semibold text-[#64748B]">[{c.metric.unit}]</span>
                       {c.flagged > 0 ? (
-                        <span className="px-1.5 rounded-full bg-[#FEE2E2] text-[#B91C1C] text-[10px] font-bold">이상 {c.flagged}</span>
+                        <RuleCountBadges counts={ruleCounts(c)} />
                       ) : c.cl !== null ? (
                         <span className="px-1.5 rounded-full bg-[#DCFCE7] text-[#047857] text-[10px] font-bold">정상</span>
                       ) : null}
                     </span>
                     {c.cl !== null ? (
-                      <span data-spc-limits className="flex items-center gap-2 text-[10.5px] tabular-nums whitespace-nowrap">
-                        <span className="text-[#DC2626] font-semibold">UCL {fmtSpc(c.ucl, limDigits(c.metric.digits))}</span>
-                        <span className="text-[#059669] font-bold">CL {fmtSpc(c.cl, limDigits(c.metric.digits))}</span>
-                        <span className="text-[#DC2626] font-semibold">LCL {fmtSpc(c.lcl, limDigits(c.metric.digits))}</span>
-                        <span className="text-[#64748B]">σ {fmtSpc(c.sigma, Math.min(4, c.metric.digits + 1))}</span>
-                        <span className="text-[#94A3B8]">n={c.n}{c.baseN < c.n ? ` (기준 ${c.baseN})` : ''}</span>
+                      <span className="text-[10px] text-[#94A3B8] tabular-nums whitespace-nowrap">
+                        σ {fmtSpc(c.sigma, Math.min(4, c.metric.digits + 1))} · n={c.n}
+                        {c.baseN < c.n ? ` (기준 ${c.baseN})` : ''}
                       </span>
                     ) : (
                       <span className="text-[10.5px] text-[#94A3B8] whitespace-nowrap">
@@ -488,6 +558,33 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                       </span>
                     )}
                   </div>
+                  {/* 관리선 설명: 이름 · 값 · 뜻 */}
+                  {c.cl !== null && (
+                    <div data-spc-limits className="grid grid-cols-3 gap-1.5 px-1 pb-1.5">
+                      {[
+                        { key: 'UCL', name: '관리 상한', v: c.ucl, mean: '평균 + 3σ · 넘으면 이상', color: '#EF4444', dash: true },
+                        { key: 'CL', name: '중심선', v: c.cl, mean: `대상 ${c.n} Run의 평균`, color: '#10B981', dash: false },
+                        { key: 'LCL', name: '관리 하한', v: c.lcl, mean: '평균 − 3σ · 밑돌면 이상', color: '#EF4444', dash: true },
+                      ].map(l => (
+                        <div key={l.key} data-spc-limit={l.key} className="min-w-0 px-2 py-1 rounded-lg border border-slate-200 bg-[#F8FAFC]">
+                          <div className="flex items-center gap-1.5 text-[10.5px] font-bold whitespace-nowrap" style={{ color: l.color }}>
+                            <svg width="14" height="4" className="shrink-0">
+                              <line x1="0" x2="14" y1="2" y2="2" stroke={l.color} strokeWidth="2" strokeDasharray={l.dash ? '4 2' : undefined} />
+                            </svg>
+                            {l.key}
+                            <span className="text-[#475569] font-semibold">{l.name}</span>
+                            <span className="ml-auto text-[#0F172A] tabular-nums">
+                              {fmtSpc(l.v, limDigits(c.metric.digits))}
+                              <span className="text-[9.5px] text-[#94A3B8] font-semibold ml-0.5">{c.metric.unit}</span>
+                            </span>
+                          </div>
+                          <div className="text-[9.5px] text-[#64748B] truncate" title={l.mean}>
+                            {l.mean}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {c.n > 0 ? (
                     <SpcChartView chart={c} selectedResultIdx={selectedRunIdx} onPick={pick} />
                   ) : (
