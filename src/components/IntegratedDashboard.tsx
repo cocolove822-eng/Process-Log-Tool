@@ -2388,6 +2388,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   thNoClass={TABLE_TH_NO_CLASS}
                   thRcpClass={TABLE_TH_RCP_CLASS}
                   cellBorderClass={theme.tableCellBorder}
+                  cellStyle={(sel, last, base) => getSelectedTdStyle(sel, false, last, base)}
                 />
               </div>
             </>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { AnalysisFileResult } from '../types/pecvd';
 import { hwStatusOf } from '../utils/hwStatus';
 import { hwOrderViolations } from '../utils/hwOrder';
@@ -113,6 +114,29 @@ const valOf = (row: RowLike, field: string): number | null => {
   return typeof v === 'number' && isFinite(v) ? v : null;
 };
 
+/** 기존 표와 같은 주의·경보 기준 설명 */
+const ALARM_TEXT: Record<string, string> = {
+  depo_tvCtrlMode: 'T/V가 RF Off 후 3.0초 넘게 늦게 꺼짐 (주의)',
+  depo_pyroSiH4: 'SiH4가 RF Off 후 0.1초 넘게 흐름 (경보)',
+  pl_tvCtrlMode: 'T/V가 RF Off 후 5.0초 넘게 늦게 꺼짐 (주의)',
+};
+
+type Pt = { item: ItemDef; v: number; hollow: boolean; alarm: boolean; why?: string };
+const keyOf = (item: ItemDef) => `${item.side}:${item.field}`;
+
+/** 점 하나의 시점을 쉬운 말로 */
+const describe = (item: ItemDef, v: number): string => {
+  const a = Math.abs(v).toFixed(1);
+  if (item.shape === 'bar') return `RF Off 후 ${a}초 뒤 다음 Step으로 전환`;
+  if (item.side === 'start') {
+    const what = item.shape === 'diamond' ? 'Pressure 제어 시작' : '켜짐';
+    if (Math.abs(v) < 0.05) return `Step 시작과 동시에 ${what}`;
+    return v > 0 ? `Step 시작 후 ${a}초에 ${what}` : `Step 시작 ${a}초 전에 ${what}`;
+  }
+  if (Math.abs(v) < 0.05) return 'RF Off와 동시에 꺼짐';
+  return v < 0 ? `RF Off ${a}초 전에 꺼짐` : `RF Off ${a}초 뒤에 꺼짐`;
+};
+
 /** 보기 좋은 눈금 간격 */
 const niceStep = (span: number) => {
   const raw = span / 3;
@@ -180,6 +204,20 @@ interface Props {
   thNoClass: string;
   thRcpClass: string;
   cellBorderClass: string;
+  /** 선택 줄 표시 (기존 표와 같은 위·아래 파란 선) */
+  cellStyle?: (isSelected: boolean, isLast: boolean, base?: React.CSSProperties) => React.CSSProperties;
+}
+
+interface HoverState {
+  idx: number;
+  laneKey: string;
+  v: number;
+  keys: string[];
+  pts: Pt[];
+  /** 같은 시점(묶음)의 다른 항목 이름 */
+  siblings: string[];
+  x: number;
+  y: number;
 }
 
 const LANE_H = 30;
@@ -199,7 +237,9 @@ export const HwTimelineView: React.FC<Props> = ({
   thNoClass,
   thRcpClass,
   cellBorderClass,
+  cellStyle,
 }) => {
+  const [hover, setHover] = React.useState<HoverState | null>(null);
   const lanes = React.useMemo(() => buildLanes(getAlias), [getAlias]);
   const visIdx = results.map((_, i) => i).filter(i => !hideRow(i));
 
@@ -231,6 +271,51 @@ export const HwTimelineView: React.FC<Props> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lanes, results, visIdx.join(',')]);
 
+  // 평소 대비 비교용: 항목별 (Run, Recipe, 값) 목록
+  const valuesByKey = React.useMemo(() => {
+    const m: Record<string, { idx: number; rcp: string; v: number }[]> = {};
+    lanes.forEach(l =>
+      l.items.forEach(item => {
+        const arr: { idx: number; rcp: string; v: number }[] = [];
+        visIdx.forEach(i => {
+          const row = rowOf(results[i], item.side);
+          if (hwStatusOf(row as never, item.field)) return;
+          const v = valOf(row, item.field);
+          if (v === null) return;
+          arr.push({ idx: i, rcp: results[i].hwStart?.rcpName ?? '', v });
+        });
+        m[keyOf(item)] = arr;
+      })
+    );
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lanes, results, visIdx.join(',')]);
+
+  const compare = (p: Pt, idx: number): string | null => {
+    const all = (valuesByKey[keyOf(p.item)] ?? []).filter(x => x.idx !== idx);
+    const rcp = results[idx].hwStart?.rcpName ?? '';
+    const same = all.filter(x => x.rcp === rcp);
+    const base = same.length > 0 ? same : all;
+    if (base.length === 0) return null;
+    const avg = base.reduce((s, x) => s + x.v, 0) / base.length;
+    const d = p.v - avg;
+    const label = same.length > 0 ? `같은 Recipe 평균 (${same.length} Run)` : `전체 Run 평균 (${all.length} Run)`;
+    const diff = Math.abs(d) < 0.05 ? '평소와 같음' : `이번 Run ${Math.abs(d).toFixed(1)}초 ${d > 0 ? '늦음' : '빠름'}`;
+    return `${label} ${fmt(avg)}초 · ${diff}`;
+  };
+
+  const showHover = (e: React.MouseEvent, idx: number, l: LaneDef, g: Pt[], group: Pt[] = g) =>
+    setHover({
+      idx,
+      laneKey: l.key,
+      v: g[0].v,
+      keys: g.map(p => keyOf(p.item)),
+      pts: g,
+      siblings: group.filter(p => !g.includes(p)).map(p => p.item.label),
+      x: e.clientX,
+      y: e.clientY,
+    });
+
   const totalW = lanes.reduce((s, l) => s + l.weight, 0);
   const pct = (l: LaneDef, v: number) => {
     const r = ranges[l.key];
@@ -244,6 +329,7 @@ export const HwTimelineView: React.FC<Props> = ({
     i === startCount ? { borderLeft: '3px solid #475569' } : isEndStart(i) ? { borderLeft: '2px solid #94A3B8' } : undefined;
 
   return (
+    <>
     <table data-hw-timeline className="pd-grid w-full border-collapse font-sans text-[11px] table-fixed" style={{ tableLayout: 'fixed', minWidth: 1100 }}>
       <colgroup>
         <col style={noColStyle} />
@@ -320,7 +406,7 @@ export const HwTimelineView: React.FC<Props> = ({
               {lanes.map((l, li) => {
                 const rg = ranges[l.key];
                 const kept: string[] = [];
-                const pts: { item: ItemDef; v: number; hollow: boolean; alarm: boolean; why?: string }[] = [];
+                const pts: Pt[] = [];
                 l.items.forEach(item => {
                   const row = rowOf(r, item.side);
                   const st = hwStatusOf(row as never, item.field);
@@ -342,6 +428,8 @@ export const HwTimelineView: React.FC<Props> = ({
                   if (g && Math.abs(p.v - g[0].v) < 0.05) g.push(p);
                   else groups.push([p]);
                 });
+                // 다른 점에 커서가 있으면: 같은 항목만 진하게, 나머지는 흐리게
+                const dim = (g: Pt[]) => !!hover && !g.some(p => hover.keys.includes(keyOf(p.item)));
                 const tip = [
                   `${l.side === 'start' ? 'START' : 'END'} · ${l.title}`,
                   ...[...pts].sort((a, b) => a.v - b.v).map(p => `${p.item.label}: ${p.hollow ? '전환 ' : ''}${fmt(p.v)}초${p.alarm ? ' ⚠' : ''}`),
@@ -353,8 +441,8 @@ export const HwTimelineView: React.FC<Props> = ({
                   <td
                     key={l.key}
                     className={`p-0 border ${cellBorderClass} align-middle`}
-                    style={divider(li)}
-                    title={tip}
+                    style={cellStyle ? cellStyle(isSelected, li === lanes.length - 1, divider(li)) : divider(li)}
+                    data-tip={tip}
                   >
                     <div className="relative" style={{ height: LANE_H }}>
                       {/* 눈금선 */}
@@ -370,8 +458,16 @@ export const HwTimelineView: React.FC<Props> = ({
                       ))}
                       {/* 기준선 */}
                       <span className="absolute left-[4%] right-[4%] top-1/2 border-t border-slate-200" />
+                      {/* 커서 올린 점의 세로 안내선 (같은 열 모든 Run) */}
+                      {hover && hover.laneKey === l.key && (
+                        <span
+                          data-hw-guide
+                          className="absolute top-0 bottom-0 pointer-events-none"
+                          style={{ left: `${pct(l, hover.v)}%`, borderLeft: '1.5px dashed #2563EB', zIndex: 1 }}
+                        />
+                      )}
                       {pts.length === 0 && kept.length > 0 && (
-                        <span className="absolute inset-0 flex items-center justify-center text-[9px] text-slate-400 font-semibold">유지</span>
+                        <span className="absolute inset-0 flex items-center justify-center text-[9px] text-slate-400 font-semibold" title={tip}>유지</span>
                       )}
                       {groups.map((g, gi) => {
                         if (g.length === 1) {
@@ -380,8 +476,11 @@ export const HwTimelineView: React.FC<Props> = ({
                             <span
                               key={gi}
                               data-hw-pt={p.item.field}
-                              className="absolute -translate-x-1/2 -translate-y-1/2 flex"
-                              style={{ left: `${pct(l, p.v)}%`, top: '50%', zIndex: p.alarm ? 3 : 2 }}
+                              className="absolute -translate-x-1/2 -translate-y-1/2 flex p-[3px] cursor-help transition-opacity"
+                              style={{ left: `${pct(l, p.v)}%`, top: '50%', zIndex: p.alarm ? 3 : 2, opacity: dim(g) ? 0.18 : 1 }}
+                              onMouseEnter={e => showHover(e, idx, l, g)}
+                              onMouseMove={e => showHover(e, idx, l, g)}
+                              onMouseLeave={() => setHover(null)}
                             >
                               <Marker shape={p.item.shape} color={p.item.color} hollow={p.hollow} alarm={p.alarm} />
                             </span>
@@ -393,8 +492,12 @@ export const HwTimelineView: React.FC<Props> = ({
                           <span
                             key={gi}
                             data-hw-cluster={g.length}
-                            className="absolute -translate-x-1/2 -translate-y-1/2 grid gap-[2px] p-[2px] rounded-[4px] bg-white/90 border border-slate-300"
+                            className="absolute -translate-x-1/2 -translate-y-1/2 grid gap-[2px] p-[2px] rounded-[4px] bg-white/90 border border-slate-300 cursor-help transition-opacity"
+                            onMouseEnter={e => showHover(e, idx, l, g)}
+                            onMouseMove={e => showHover(e, idx, l, g)}
+                            onMouseLeave={() => setHover(null)}
                             style={{
+                              opacity: dim(g) ? 0.18 : 1,
                               left: `${pct(l, g[0].v)}%`,
                               top: '50%',
                               zIndex: g.some(p => p.alarm) ? 3 : 2,
@@ -404,7 +507,13 @@ export const HwTimelineView: React.FC<Props> = ({
                             }}
                           >
                             {g.map((p, i) => (
-                              <span key={i} data-hw-pt={p.item.field} className="flex items-center justify-center">
+                              <span
+                                key={i}
+                                data-hw-pt={p.item.field}
+                                className="flex items-center justify-center"
+                                onMouseEnter={e => { e.stopPropagation(); showHover(e, idx, l, [p], g); }}
+                                onMouseMove={e => { e.stopPropagation(); showHover(e, idx, l, [p], g); }}
+                              >
                                 <Marker shape={p.item.shape} color={p.item.color} hollow={p.hollow} alarm={p.alarm} size={6} />
                               </span>
                             ))}
@@ -420,5 +529,54 @@ export const HwTimelineView: React.FC<Props> = ({
         })}
       </tbody>
     </table>
+    {hover &&
+      typeof document !== 'undefined' &&
+      createPortal(
+        <div
+          data-hw-card
+          className="fixed z-[9999] pointer-events-none w-[290px] rounded-xl border border-slate-300 bg-white shadow-lg text-[11px] text-[#1E293B] overflow-hidden"
+          style={{
+            left: hover.x + 304 > window.innerWidth ? hover.x - 300 : hover.x + 14,
+            top: Math.min(hover.y + 14, window.innerHeight - 40 - hover.pts.length * 70),
+          }}
+        >
+          <div className="px-2.5 py-1.5 bg-[#F1F4F8] border-b border-slate-200 flex items-center justify-between gap-2">
+            <span className="font-bold truncate">
+              #{results[hover.idx].hwStart?.no} {results[hover.idx].hwStart?.rcpName}
+            </span>
+            <span className="text-[10px] text-[#64748B] whitespace-nowrap">{lanes.find(l => l.key === hover.laneKey)?.title}</span>
+          </div>
+          {hover.siblings.length > 0 && (
+            <div className="px-2.5 pt-1.5 text-[10px] font-semibold text-[#475569]">같은 시점: {hover.siblings.join(', ')}</div>
+          )}
+          {hover.pts.length > 1 && (
+            <div className="px-2.5 pt-1.5 text-[10px] font-semibold text-[#475569]">같은 시점 {hover.pts.length}개</div>
+          )}
+          {hover.pts.map((p, i) => {
+            const cmp = compare(p, hover.idx);
+            const judge = p.alarm ? p.why || ALARM_TEXT[p.item.field] || '주의·경보' : null;
+            return (
+              <div key={i} className="px-2.5 py-1.5 border-b border-slate-100 last:border-b-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="inline-flex w-3 justify-center"><Marker shape={p.item.shape} color={p.item.color} hollow={p.hollow} size={8} /></span>
+                  <b>{p.item.label}</b>
+                  <span className="text-[#64748B]">{p.item.side === 'start' ? (p.item.shape === 'diamond' ? '제어 시작' : 'On') : p.item.shape === 'bar' ? '' : 'Off'}</span>
+                  <span className="ml-auto font-bold tabular-nums">{fmt(p.v)}초</span>
+                </div>
+                <div className="pl-[18px] text-[#475569] leading-snug">
+                  {describe(p.item, p.v)}
+                  {p.hollow ? ' (BB·연속 전환)' : ''}
+                </div>
+                <div className={`pl-[18px] leading-snug font-semibold ${judge ? 'text-[#DC2626]' : 'text-[#059669]'}`}>
+                  {judge ? `⚠ ${judge}` : '판정: 정상 ✓'}
+                </div>
+                {cmp && <div className="pl-[18px] text-[10px] text-[#64748B] leading-snug">{cmp}</div>}
+              </div>
+            );
+          })}
+        </div>,
+        document.body
+      )}
+    </>
   );
 };
