@@ -91,9 +91,6 @@ const SECTIONS: GuideSection[] = [
           시간은 마우스를 올리면 표시). 다음 Depo의 Start도 이미 켜져 있던
           항목은 <b>유지</b>입니다. 유지·전환 칸은 주의·경보 판정에서 제외됩니다.
         </Item>
-        <Item title="공정 Sequence 타임라인">
-          Run 하나를 골라 Lift·SiH4·공정 가스·T/V·RF의 Ramp/Stable/Down 구간을 한 화면에서 비교합니다.
-        </Item>
       </>
     ),
   },

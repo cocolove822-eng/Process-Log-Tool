@@ -35,7 +35,6 @@ import { fmtHwStatus, hwBoundaryBadge, hwStatusOf, isBbEndRow } from '../utils/h
 import { hwOrderViolations } from '../utils/hwOrder';
 import { normalizeCriteria } from '../utils/analyzer';
 import { interpolateCTCL } from '../utils/ctclParser';
-import { SequenceGanttVisualizer } from './SequenceGanttVisualizer';
 import { DashSections } from './DashGroups';
 import { SpcPanel } from './SpcPanel';
 import { HwTimelineView, HwTimelineLegend } from './HwTimelineView';
@@ -193,7 +192,7 @@ interface IntegratedDashboardProps {
   onNavigateToCtcl?: () => void;
 }
 
-/** 표 번호 칸: 눌러서 타임라인 보기 (마우스를 올리면 번호가 파랗게) */
+/** 표 번호 칸: 눌러서 H/W Control 시점 분석 보기 (마우스를 올리면 번호가 파랗게) */
 const NO_CELL_LINK_CLASS = 'cursor-pointer hover:[&>span]:text-[#2563EB] hover:[&>span]:underline hover:[&>span]:underline-offset-2';
 
 /** Heater 이름 비교 키: 띄어쓰기를 빼고 소문자로 ('Inner 1' → 'inner1') */
@@ -230,12 +229,19 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
 }) => {
   const { theme, themeMode } = useTheme();
   const [copiedTable, setCopiedTable] = useState<string | null>(null);
-  // 표 번호 칸 클릭: 그 Recipe를 선택하고 공정 Sequence 타임라인을 펼쳐 보여줌
-  const [ganttFocus, setGanttFocus] = useState<number>(0);
+  // 표 번호 칸 클릭: 그 Run을 선택하고 ③ Sequence·Timing을 펼쳐 H/W Control 시점 분석으로 이동
+  const [hwFocus, setHwFocus] = useState<number>(0);
+  const hwSectionRef = useRef<HTMLElement>(null);
   const focusTimeline = (idx: number) => {
     onSelectRunIdx?.(idx);
-    setGanttFocus(k => k + 1);
+    setHwFocus(k => k + 1);
   };
+  React.useEffect(() => {
+    if (!hwFocus) return;
+    // 묶음이 펼쳐진 뒤 이동 (펼침 렌더가 끝날 때까지 잠깐 기다림)
+    const t = setTimeout(() => hwSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    return () => clearTimeout(t);
+  }, [hwFocus]);
 
   // 비교 선택: Run별 A·B·C 위치 (-1 = 비교 아님)
   const compareSlots = results.map(r => compareKeys.indexOf(resultKey(r)));
@@ -973,7 +979,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
     const isMulti = r.totalDepoStepsInFile && r.totalDepoStepsInFile > 1;
     return (
       <>
-                        <td style={getSelectedTdStyle(isSelected, true, false, TABLE_COL_NO_STYLE)} className={`${TABLE_TD_NO_CLASS} ${NO_CELL_LINK_CLASS}`} data-no-cell onClick={e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && onToggleCompare) { onToggleCompare(resultKey(r)); return; } focusTimeline(idx); }} title="눌러서 이 Recipe의 공정 Sequence 타임라인 보기 · Ctrl + 클릭 = 비교에 추가·빼기">
+                        <td style={getSelectedTdStyle(isSelected, true, false, TABLE_COL_NO_STYLE)} className={`${TABLE_TD_NO_CLASS} ${NO_CELL_LINK_CLASS}`} data-no-cell onClick={e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && onToggleCompare) { onToggleCompare(resultKey(r)); return; } focusTimeline(idx); }} title="눌러서 이 Run의 H/W Control 시점 분석 보기 · Ctrl + 클릭 = 비교에 추가·빼기">
                           {isMulti ? (
                             <span className={`inline-block px-1.5 py-0.5 rounded ${theme.subRowBadge} font-mono font-bold text-[10px]`}>
                               {s.no}
@@ -1140,7 +1146,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
       {/* ========================================================= */}
       <main className="w-full space-y-2">
         <DashSections
-          openSignal={{ id: 'seq', n: ganttFocus }}
+          openSignal={{ id: 'seq', n: hwFocus }}
           content={{
             /* ① Recipe 확인: 비교 + Set 값 */
             recipe: (
@@ -1446,7 +1452,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                               : (idx % 2 === 0 ? theme.tableRowBg : theme.tableRowAltBg)
                         } ${theme.tableRowHover}`}
                       >
-                        <td style={getSelectedTdStyle(isSelected, true, false, TABLE_COL_NO_STYLE)} className={`${TABLE_TD_NO_CLASS} ${NO_CELL_LINK_CLASS}`} data-no-cell onClick={e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && onToggleCompare) { onToggleCompare(resultKey(r)); return; } focusTimeline(idx); }} title="눌러서 이 Recipe의 공정 Sequence 타임라인 보기 · Ctrl + 클릭 = 비교에 추가·빼기">
+                        <td style={getSelectedTdStyle(isSelected, true, false, TABLE_COL_NO_STYLE)} className={`${TABLE_TD_NO_CLASS} ${NO_CELL_LINK_CLASS}`} data-no-cell onClick={e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && onToggleCompare) { onToggleCompare(resultKey(r)); return; } focusTimeline(idx); }} title="눌러서 이 Run의 H/W Control 시점 분석 보기 · Ctrl + 클릭 = 비교에 추가·빼기">
                           {isMulti ? (
                             <span className={`inline-block px-1.5 py-0.5 rounded ${theme.subRowBadge} font-mono font-bold text-[10px]`}>
                               {p.no}
@@ -1668,7 +1674,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                             : (idx % 2 === 0 ? theme.tableRowBg : theme.tableRowAltBg)
                       } ${theme.tableRowHover}`}
                     >
-                      <td style={getSelectedTdStyle(isSelected, true, false, TABLE_COL_NO_STYLE)} className={`${TABLE_TD_NO_CLASS} ${NO_CELL_LINK_CLASS}`} data-no-cell onClick={e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && onToggleCompare) { onToggleCompare(resultKey(r)); return; } focusTimeline(idx); }} title="눌러서 이 Recipe의 공정 Sequence 타임라인 보기 · Ctrl + 클릭 = 비교에 추가·빼기">
+                      <td style={getSelectedTdStyle(isSelected, true, false, TABLE_COL_NO_STYLE)} className={`${TABLE_TD_NO_CLASS} ${NO_CELL_LINK_CLASS}`} data-no-cell onClick={e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && onToggleCompare) { onToggleCompare(resultKey(r)); return; } focusTimeline(idx); }} title="눌러서 이 Run의 H/W Control 시점 분석 보기 · Ctrl + 클릭 = 비교에 추가·빼기">
                         {isMulti ? (
                           <span className={`inline-block px-1.5 py-0.5 rounded ${theme.subRowBadge} font-mono font-bold text-[10px]`}>
                             {m.no}
@@ -2153,7 +2159,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                             : (idx % 2 === 0 ? theme.tableRowBg : theme.tableRowAltBg)
                       } ${theme.tableRowHover}`}
                     >
-                      <td style={getSelectedTdStyle(isSelected, true, false, TABLE_COL_NO_STYLE)} className={`${TABLE_TD_NO_CLASS} ${NO_CELL_LINK_CLASS}`} data-no-cell onClick={e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && onToggleCompare) { onToggleCompare(resultKey(r)); return; } focusTimeline(idx); }} title="눌러서 이 Recipe의 공정 Sequence 타임라인 보기 · Ctrl + 클릭 = 비교에 추가·빼기">
+                      <td style={getSelectedTdStyle(isSelected, true, false, TABLE_COL_NO_STYLE)} className={`${TABLE_TD_NO_CLASS} ${NO_CELL_LINK_CLASS}`} data-no-cell onClick={e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && onToggleCompare) { onToggleCompare(resultKey(r)); return; } focusTimeline(idx); }} title="눌러서 이 Run의 H/W Control 시점 분석 보기 · Ctrl + 클릭 = 비교에 추가·빼기">
                         {isMulti ? (
                           <span className={`inline-block px-1.5 py-0.5 rounded ${theme.subRowBadge} font-mono font-bold text-[10px]`}>
                             {d.no}
@@ -2302,27 +2308,14 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
 
               </>
             ),
-            /* ③ Sequence·Timing: 타임라인 + H/W Control + Sequence 판정 + Delay */
+            /* ③ Sequence·Timing: H/W Control + Sequence 판정 + Delay */
             seq: (
               <>
-        {/* --------------------------------------------------------- */}
-        {/* 공정 시퀀스 인터랙티브 간트 타임라인 (Gantt Visualizer) */}
-        {/* 맨 위 배치 & 기본 접힘 상태 */}
-        {/* --------------------------------------------------------- */}
-        <SequenceGanttVisualizer
-          results={results}
-          settings={settings}
-          files={files}
-          externalSelectedRunIdx={selectedRunIdx}
-          onSelectRunIdx={onSelectRunIdx}
-          focusSignal={ganttFocus}
-        />
-
         {/* --------------------------------------------------------- */}
         {/* ③ 중간단: [H/W Control 시점 분석 종합표] (Start & End) */}
         {/* Industrial Deep Slate & Titanium Metal Theme */}
         {/* --------------------------------------------------------- */}
-        <section className={`${theme.cardBg} border ${theme.cardBorder} ${theme.cardRadius} overflow-hidden ${theme.cardShadow} transition-colors`}>
+        <section ref={hwSectionRef} data-hw-section className={`${theme.cardBg} border ${theme.cardBorder} ${theme.cardRadius} overflow-hidden ${theme.cardShadow} transition-colors scroll-mt-[112px]`}>
           <div className={`px-3 py-1.5 ${theme.cardHeaderBg} ${theme.cardTitleColor} border-b ${theme.cardHeaderBorder} flex flex-wrap items-center justify-between gap-2`}>
             <div className="flex items-center gap-2.5 flex-wrap">
               <span className="w-2 h-2 rounded-full bg-[#3182F6] shadow-xs" />
@@ -2751,7 +2744,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                             : (idx % 2 === 0 ? theme.tableRowBg : theme.tableRowAltBg)
                       } ${theme.tableRowHover}`}
                     >
-                      <td style={getSelectedTdStyle(isSelected, true, false, TABLE_COL_NO_STYLE)} className={`${TABLE_TD_NO_CLASS} ${NO_CELL_LINK_CLASS}`} data-no-cell onClick={e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && onToggleCompare) { onToggleCompare(resultKey(r)); return; } focusTimeline(idx); }} title="눌러서 이 Recipe의 공정 Sequence 타임라인 보기 · Ctrl + 클릭 = 비교에 추가·빼기">
+                      <td style={getSelectedTdStyle(isSelected, true, false, TABLE_COL_NO_STYLE)} className={`${TABLE_TD_NO_CLASS} ${NO_CELL_LINK_CLASS}`} data-no-cell onClick={e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && onToggleCompare) { onToggleCompare(resultKey(r)); return; } focusTimeline(idx); }} title="눌러서 이 Run의 H/W Control 시점 분석 보기 · Ctrl + 클릭 = 비교에 추가·빼기">
                         {isMulti ? (
                           <span className={`inline-block px-1.5 py-0.5 rounded ${theme.subRowBadge} font-mono font-bold text-[10px]`}>
                             {d.no}
