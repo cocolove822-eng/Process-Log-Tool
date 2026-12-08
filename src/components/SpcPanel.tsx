@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, Check, Copy, Info } from 'lucide-react';
 import { AnalysisFileResult, ParsedLogFile } from '../types/pecvd';
 import { useTheme } from '../context/ThemeContext';
+import { useStoredState } from '../utils/trendStore';
 import { copyTableToClipboard } from '../utils/exportUtils';
 import {
   buildSpcGroups,
@@ -62,7 +63,7 @@ const RuleCountBadges: React.FC<{ counts: Record<SpcRule, number>; size?: 'sm' |
         key={r}
         data-rule-count={r}
         className={`inline-flex items-center gap-1 rounded-full font-bold tabular-nums whitespace-nowrap ${size === 'sm' ? 'px-1.5 h-[15px] text-[9.5px]' : 'px-2 h-[18px] text-[10.5px]'}`}
-        style={{ backgroundColor: `${RULE_COLOR[r]}1A`, color: RULE_COLOR[r], border: `1px solid ${RULE_COLOR[r]}55` }}
+        style={{ backgroundColor: `${RULE_COLOR[r]}2E`, color: RULE_COLOR[r], border: `1px solid ${RULE_COLOR[r]}88` }}
       >
         {size === 'md' && <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: RULE_COLOR[r] }} />}
         {size === 'md' ? `${RULE_SHORT[r]} ${counts[r]}` : counts[r]}
@@ -218,22 +219,22 @@ const SpcChartView: React.FC<{
             y={Math.max(padT, yOf(ucl))}
             width={plotW}
             height={Math.max(0, Math.min(padT + plotH, yOf(lcl)) - Math.max(padT, yOf(ucl)))}
-            fill="#ECFDF5"
-            opacity={0.75}
+            fill="#D1FAE5"
+            opacity={0.6}
           />
         )}
         {/* 연속 규칙 구간: 위쪽 얇은 띠 */}
         {runBands.map((b, i) => (
           <g key={`band${i}`} data-spc-runband>
             <rect x={b.x1} y={padT + 2 + b.lane * 6} width={Math.max(2, b.x2 - b.x1)} height={3.5} rx={1.75} fill={b.color} opacity={0.75} />
-            <rect x={b.x1} y={padT} width={Math.max(0, b.x2 - b.x1)} height={plotH} fill={b.color} opacity={0.035} />
+            <rect x={b.x1} y={padT} width={Math.max(0, b.x2 - b.x1)} height={plotH} fill={b.color} opacity={0.08} />
           </g>
         ))}
         {/* 눈금 (가로 점선만, 테두리 없이 왼쪽·아래 축) */}
         {ticks.map(t => (
           <g key={t}>
-            <line x1={padL} x2={padL + plotW} y1={yOf(t)} y2={yOf(t)} stroke="#E2E8F0" strokeDasharray="2 3" />
-            <text x={padL - 6} y={yOf(t) + 3.5} fontSize={9.5} textAnchor="end" fill="#94A3B8">
+            <line x1={padL} x2={padL + plotW} y1={yOf(t)} y2={yOf(t)} stroke="#CBD5E1" strokeDasharray="2 3" />
+            <text x={padL - 6} y={yOf(t) + 3.5} fontSize={9.5} textAnchor="end" fill="#64748B">
               {fmtSpc(t, Math.max(0, Math.min(metric.digits, 2)))}
             </text>
           </g>
@@ -333,7 +334,7 @@ const SpcChartView: React.FC<{
 /** 왼쪽 설정 카드 (공정 분석 매니저와 같은 세로 카드) */
 const SideCard: React.FC<{ title: string; children: React.ReactNode; right?: React.ReactNode }> = ({ title, children, right }) => (
   <div className="bg-white border border-slate-300 rounded-xl overflow-hidden">
-    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#F1F5F9] border-b border-slate-200">
+    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#E2E8F0] border-b border-slate-200">
       <span className="text-[11px] font-bold text-[#334155] whitespace-nowrap">{title}</span>
       {right}
     </div>
@@ -350,6 +351,8 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
   const [metricIds, setMetricIds] = useState<string[]>([]);
   const [groupKey, setGroupKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // 그래프 배치: 한 행에 1·2·3개 (탭을 다녀와도 유지)
+  const [cols, setCols] = useStoredState<1 | 2 | 3>('spc.cols', 1);
 
   const allRuns = useMemo(() => buildSpcRuns(results, files), [results, files]);
   const groups = useMemo(() => buildSpcGroups(allRuns), [allRuns]);
@@ -463,7 +466,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
               value={activeGroup}
               onChange={e => setGroupKey(e.target.value)}
               title={'같은 Recipe 기준: Recipe 이름 · Depo Layer 이름이 같고, Main Depo Step의 RF Power · Pressure · Spacing · Process Gas 유량 Set 값이 모두 같은 Run\n(조건이 다르면 이름 뒤에 다른 값을 붙여 따로 묶음)'}
-              className="w-full h-[28px] px-1.5 bg-[#EFF6FF] border border-[#BFDBFE] rounded-lg font-bold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#2563EB] truncate"
+              className="w-full h-[28px] px-1.5 bg-[#DBEAFE] border border-[#93C5FD] rounded-lg font-bold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#2563EB] truncate"
             >
               {groups.map(g => (
                 <option key={g.key} value={g.key}>
@@ -482,9 +485,35 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
             )}
           </SideCard>
 
-          {/* 2. 항목 */}
+          {/* 2. 그래프 배치 */}
+          <SideCard title="2. 그래프 배치">
+            <div data-spc-cols className="grid grid-cols-3 gap-1 bg-[#E2E8F0] p-0.5 rounded-xl border border-slate-300" role="radiogroup" aria-label="SPC 그래프 배치">
+              {([1, 2, 3] as const).map(n => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={cols === n}
+                  onClick={() => setCols(n)}
+                  title={n === 1 ? '한 행에 그래프 1개 (가장 크게)' : `한 행에 그래프 ${n}개`}
+                  className={`flex items-center justify-center gap-1 px-1 py-1 text-[10.5px] font-semibold rounded-lg transition-all cursor-pointer ${
+                    cols === n ? 'bg-white text-[#2563EB] font-bold shadow-2xs' : 'text-[#475569] hover:text-[#0F172A]'
+                  }`}
+                >
+                  <span className="flex items-center gap-[2px]">
+                    {Array.from({ length: n }).map((_, i) => (
+                      <span key={i} className={`h-2.5 rounded-[2px] ${cols === n ? 'bg-[#2563EB]' : 'bg-[#94A3B8]'}`} style={{ width: n === 1 ? 12 : n === 2 ? 6 : 4 }} />
+                    ))}
+                  </span>
+                  {n}열
+                </button>
+              ))}
+            </div>
+          </SideCard>
+
+          {/* 3. 항목 */}
           <SideCard
-            title="2. 항목"
+            title="3. 항목"
             right={
               metricIds.length > 0 ? (
                 <button type="button" onClick={() => setMetricIds([])} className="text-[10px] font-semibold text-[#64748B] hover:text-[#DC2626] cursor-pointer">
@@ -506,7 +535,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                     aria-pressed={on}
                     onClick={() => toggleMetric(m.id)}
                     className={`w-full flex items-center gap-1.5 h-[26px] px-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
-                      on ? 'bg-[#EFF6FF] border-[#2563EB] text-[#1D4ED8]' : 'bg-white border-slate-200 text-[#334155] hover:bg-slate-50'
+                      on ? 'bg-[#DBEAFE] border-[#2563EB] text-[#1D4ED8]' : 'bg-white border-slate-300 text-[#334155] hover:bg-slate-50'
                     } ${ci && !ci.hasValue ? 'opacity-55' : ''}`}
                     title={ci && !ci.hasValue ? `${m.name}: 값 없음${m.emptyHint ? ` (${m.emptyHint})` : ''}` : `${m.name} [${m.unit}]`}
                   >
@@ -523,8 +552,8 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
             </div>
           </SideCard>
 
-          {/* 3. 판정 규칙 (범례) */}
-          <SideCard title="3. 판정 규칙">
+          {/* 4. 판정 규칙 (범례) */}
+          <SideCard title="4. 판정 규칙">
             <ul className="space-y-1">
               {RULE_ORDER.map(r => (
                 <li key={r} className="flex items-center gap-1.5 font-semibold text-[#334155]">
@@ -538,14 +567,13 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
               </li>
             </ul>
             <div data-spc-why className="mt-1.5 pt-1.5 border-t border-slate-200 text-[10px] leading-snug text-[#64748B]">
-              <b className="text-[#475569]">왜 {SPC_RUN_LENGTH}점?</b> 공정이 정상이면 {SPC_RUN_LENGTH}개 Run이 우연히 모두 평균 한쪽에 몰릴 확률은 약 1.6%(1/64)뿐이라,
-              수준 변화(Shift)·서서히 변함(Drift) 신호로 봅니다. 국내 현장 관행(JIS) 기준입니다.
+              <b className="text-[#475569]">왜 {SPC_RUN_LENGTH}점?</b> 공정이 정상일 경우 {SPC_RUN_LENGTH}개 Run이 우연히 모두 평균 한쪽에 몰릴 확률은 약 1.6%(1/64)뿐이라, 이상신호로 봅니다. 국내 현장 관행(JIS) 기준
             </div>
           </SideCard>
 
-          {/* 4. 요약 */}
+          {/* 5. 요약 */}
           {runs.length >= 2 && charts.length > 0 && (
-            <SideCard title="4. 요약">
+            <SideCard title="5. 요약">
               <div className="space-y-1 text-[#475569]">
                 <div>
                   대상 <b className="text-[#0F172A]">{runs.length}</b> Run · 항목 <b className="text-[#0F172A]">{charts.length}</b>개
@@ -562,14 +590,14 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
         </aside>
 
         {/* ===== 오른쪽: 그래프 ===== */}
-        <div className="min-w-0 space-y-2.5">
+        <div data-spc-grid className={`min-w-0 grid gap-2.5 ${cols === 1 ? 'grid-cols-1' : cols === 2 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'}`}>
           {runs.length < 2 ? (
-            <div className="p-6 text-center text-[12px] text-[#64748B] bg-white border border-dashed border-slate-300 rounded-xl">
+            <div className="col-span-full p-6 text-center text-[12px] text-[#64748B] bg-white border border-dashed border-slate-300 rounded-xl">
               추세를 보려면 같은 조건의 Run이 2개 이상 필요합니다. 공정 Log를 더 추가해 주세요.
             </div>
           ) : charts.length === 0 ? (
-            <div className="p-6 text-center text-[12px] text-[#64748B] bg-white border border-dashed border-slate-300 rounded-xl">
-              왼쪽 <b>2. 항목</b>에서 볼 항목을 골라 주세요.
+            <div className="col-span-full p-6 text-center text-[12px] text-[#64748B] bg-white border border-dashed border-slate-300 rounded-xl">
+              왼쪽 <b>3. 항목</b>에서 볼 항목을 골라 주세요.
             </div>
           ) : (
             charts.map(c => (
@@ -599,18 +627,18 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                 </div>
 
                 {c.n > 0 ? (
-                  <div className="flex flex-col md:flex-row gap-2 items-stretch">
+                  <div className={`flex flex-col gap-2 items-stretch ${cols === 1 ? 'md:flex-row' : ''}`}>
                     {/* 그래프 (세로로 넓게) */}
                     <div className="flex-1 min-w-0">
-                      <SpcChartView chart={c} selectedResultIdx={selectedRunIdx} onPick={pick} height={300} />
+                      <SpcChartView chart={c} selectedResultIdx={selectedRunIdx} onPick={pick} height={cols === 1 ? 300 : cols === 2 ? 270 : 240} />
                     </div>
 
                     {/* 오른쪽 범례: 관리선 표 + 판정 목록 */}
-                    <div data-spc-legend className="md:w-[236px] shrink-0 flex flex-col gap-2 text-[10.5px]">
+                    <div data-spc-legend className={`shrink-0 gap-2 text-[10.5px] ${cols === 1 ? 'md:w-[236px] flex flex-col' : cols === 2 ? 'grid grid-cols-1 sm:grid-cols-2 items-start' : 'flex flex-col'}`}>
                       {c.cl !== null && (
                         <table data-spc-limits className="w-full border-collapse rounded-lg overflow-hidden">
                           <thead>
-                            <tr className="bg-[#F1F5F9] text-[#475569] text-[10px]">
+                            <tr className="bg-[#E2E8F0] text-[#475569] text-[10px]">
                               <th className="text-left font-bold px-1.5 py-1 border-b border-slate-200" colSpan={2}>
                                 관리선
                               </th>
@@ -623,7 +651,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                               { key: 'CL', name: '중심선', v: c.cl, mean: `대상 ${c.n} Run의 평균`, color: '#10B981', dash: false },
                               { key: 'LCL', name: '관리 하한', v: c.lcl, mean: '평균 − 3σ · 밑돌면 이상', color: '#EF4444', dash: true },
                             ].map(l => (
-                              <tr key={l.key} data-spc-limit={l.key} className="border-b border-slate-100 last:border-b-0">
+                              <tr key={l.key} data-spc-limit={l.key} className="border-b border-slate-200 last:border-b-0">
                                 <td className="pl-1.5 pr-1 py-1 align-top w-[16px]">
                                   <svg width="14" height="10" className="mt-[3px]">
                                     <line x1="0" x2="14" y1="5" y2="5" stroke={l.color} strokeWidth="2" strokeDasharray={l.dash ? '4 2' : undefined} />
@@ -646,7 +674,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
 
                       {c.segments.length > 0 && (
                         <div data-spc-violations className="rounded-lg border border-slate-200 overflow-hidden">
-                          <div className="px-1.5 py-1 bg-[#F1F5F9] text-[10px] font-bold text-[#475569] border-b border-slate-200">판정</div>
+                          <div className="px-1.5 py-1 bg-[#E2E8F0] text-[10px] font-bold text-[#475569] border-b border-slate-200">판정</div>
                           <ul className="px-1.5 py-1 space-y-1">
                             {c.segments.slice(0, 8).map((sg, i) => {
                               const a = c.points[sg.from].run.result.displayNo;
