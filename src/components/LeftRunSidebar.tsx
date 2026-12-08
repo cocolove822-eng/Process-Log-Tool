@@ -646,7 +646,7 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
                         >
                           {rcpDisplay}
                         </span>
-                        <span className="w-[27px] shrink-0 text-right text-[8.5px] text-[#94A3B8] tabular-nums">{dateDisplay}</span>
+                        <span data-run-date className="w-[31px] shrink-0 text-right text-[9px] text-[#94A3B8] tabular-nums whitespace-nowrap">{dateDisplay}</span>
                         <button
                           type="button"
                           onClick={e => {
