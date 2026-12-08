@@ -18,7 +18,6 @@ import { detectAllDepoSteps } from '../utils/analyzer';
 import { useTheme } from '../context/ThemeContext';
 import { SidebarSettingsPanel } from './SidebarSettingsPanel';
 import { SidebarGuidePanel } from './SidebarGuidePanel';
-import { shortRecipeName } from './TrendTab';
 import { dropToIndex, RUN_DRAG_TYPE, RunSortMode } from '../utils/runOrder';
 import { COMPARE_COLORS, COMPARE_LETTERS, resultKey } from './ComparePanel';
 
@@ -477,7 +476,7 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
                         <option value="upload">올린 순서</option>
                       </select>
                     )}
-                    <span className="whitespace-nowrap">Step · 날짜</span>
+                    <span className="whitespace-nowrap" title="#번호를 누르면 분석할 Depo Step을 고를 수 있습니다">날짜</span>
                   </div>
 
                   <div className="bg-white rounded-lg border border-slate-400 overflow-hidden divide-y divide-slate-300">
@@ -486,11 +485,15 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
                     const firstResult = fileResults[0];
                     const primaryResultIdx = results.findIndex(r => r.fileId === file.id);
                     const rcpDisplay = file.meta.recipeName || firstResult?.rcpName || file.fileName.replace(/\.(csv|xlsx|xls|xlsm)$/i, '');
-                    const shortName = shortRecipeName(rcpDisplay);
                     const dateDisplay = file.meta.date ? file.meta.date.slice(5, 10) : '';
                     const isSelected = selectedRunIdx !== null && results[selectedRunIdx]?.fileId === file.id;
                     const detectedDepo = detectAllDepoSteps(file, settings);
                     const isManual = file.manualDepoStep !== null && file.manualDepoStep !== undefined;
+                    const stepLabel = isManual
+                      ? `Step ${file.manualDepoStep}`
+                      : detectedDepo.length > 1
+                        ? `Step ×${detectedDepo.length}`
+                        : `Step ${detectedDepo[0] ?? 3}`;
                     const allRecipeSteps = (file.stepsSummary && file.stepsSummary.length > 0)
                       ? file.stepsSummary.map(st => ({ step: st.step, name: st.stepName, duration: st.durationSec as number | undefined }))
                       : Array.from(new Set(file.rows.map(r => r.step)))
@@ -526,7 +529,7 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
                           if (id && from >= 0) onMoveFile(id, dropToIndex(from, idx, after));
                           endRunDrag();
                         }}
-                        className={`flex items-center gap-1 pl-0.5 pr-0.5 h-[26px] cursor-pointer group transition-colors ${
+                        className={`relative flex items-center gap-[3px] pl-0.5 pr-1 h-[26px] cursor-pointer group transition-colors ${
                           isSelected ? 'bg-[#DBEAFE]' : 'bg-white hover:bg-[#F1F5F9]'
                         } ${dragRunId === file.id ? 'opacity-40' : ''}`}
                         style={
@@ -587,68 +590,70 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
                             </button>
                           );
                         })()}
+                        {/* #번호: 누르면 분석할 Depo Step 메뉴 (투명 선택 상자를 위에 겹침) */}
                         <span
-                          className={`w-[26px] shrink-0 text-center text-[9px] font-bold tabular-nums rounded py-[1px] ${
-                            isSelected ? 'bg-[#2563EB] text-white' : 'text-[#2563EB] bg-[#2563EB]/10'
-                          }`}
+                          data-run-no={file.id}
+                          className={`relative w-[28px] shrink-0 text-center text-[9px] font-bold tabular-nums rounded py-[1px] ${
+                            isSelected ? 'bg-[#2563EB] text-white' : 'text-[#2563EB] bg-[#2563EB]/10 hover:bg-[#2563EB]/20'
+                          } ${isManual ? 'ring-1 ring-[#F59E0B]' : ''}`}
                         >
                           #{idx + 1}
+                          {isManual && <span className="absolute -top-[3px] -right-[3px] w-[6px] h-[6px] rounded-full bg-[#F59E0B] border border-white" />}
+                          <select
+                            value={isManual ? String(file.manualDepoStep) : 'all'}
+                            onClick={e => e.stopPropagation()}
+                            onChange={e => {
+                              const val = e.target.value;
+                              onChangeManualDepoStep(file.id, val === 'all' ? null : parseInt(val, 10));
+                            }}
+                            data-run-step={file.id}
+                            aria-label={`#${idx + 1} 분석할 Depo Step 선택`}
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-[11px]"
+                            title={`#${idx + 1} 눌러서 분석할 Depo Step 선택 · 지금: ${stepLabel}${isManual ? ' (직접 지정)' : ' (자동 감지)'}`}
+                          >
+                            <option value="all">
+                              자동 감지 ({detectedDepo.length > 1 ? `Step ×${detectedDepo.length}` : `Step ${detectedDepo[0] ?? 3}`})
+                            </option>
+                            {detectedDepo.length > 0 && (
+                              <optgroup label="조건 감지 Step">
+                                {detectedDepo.map(stepNum => {
+                                  const sName =
+                                    file.stepsSummary?.find(st => st.step === stepNum)?.stepName ||
+                                    file.rows?.find(r => r.step === stepNum)?.stepName ||
+                                    '';
+                                  return (
+                                    <option key={`auto_${stepNum}`} value={String(stepNum)}>
+                                      Step {stepNum} {sName}
+                                    </option>
+                                  );
+                                })}
+                              </optgroup>
+                            )}
+                            <optgroup label={`전체 Step (${allRecipeSteps.length})`}>
+                              {allRecipeSteps.map(st => (
+                                <option key={`all_${st.step}`} value={String(st.step)}>
+                                  Step {st.step} {st.name}
+                                  {st.duration !== undefined && st.duration !== null ? ` · ${st.duration.toFixed(0)}s` : ''}
+                                  {detectedDepo.includes(st.step) ? ' ★' : ''}
+                                </option>
+                              ))}
+                            </optgroup>
+                          </select>
                         </span>
                         <span
-                          className={`flex-1 min-w-0 truncate text-[11px] font-bold ${isSelected ? 'text-[#1D4ED8]' : 'text-[#0F172A]'}`}
+                          data-run-name
+                          className={`flex-1 min-w-0 truncate text-[10px] font-semibold tracking-[-0.02em] ${isSelected ? 'text-[#1D4ED8]' : 'text-[#0F172A]'}`}
                         >
-                          {shortName}
+                          {rcpDisplay}
                         </span>
-                        <select
-                          value={isManual ? String(file.manualDepoStep) : 'all'}
-                          onClick={e => e.stopPropagation()}
-                          onChange={e => {
-                            const val = e.target.value;
-                            onChangeManualDepoStep(file.id, val === 'all' ? null : parseInt(val, 10));
-                          }}
-                          className={`w-[68px] shrink-0 border rounded text-[9.5px] font-bold px-0.5 py-0 h-[18px] focus:outline-none focus:border-[#2563EB] cursor-pointer ${
-                            isManual
-                              ? 'border-[#2563EB] text-[#1D4ED8] bg-blue-50'
-                              : 'border-slate-200 text-[#2563EB] bg-white hover:border-slate-300'
-                          }`}
-                          title="분석할 Step 선택 (첫 항목: 조건 기반 자동 감지)"
-                        >
-                          <option value="all">
-                            {detectedDepo.length > 1 ? `Step ×${detectedDepo.length}` : `Step ${detectedDepo[0] ?? 3}`}
-                          </option>
-                          {detectedDepo.length > 0 && (
-                            <optgroup label="조건 감지 Step">
-                              {detectedDepo.map(stepNum => {
-                                const sName =
-                                  file.stepsSummary?.find(st => st.step === stepNum)?.stepName ||
-                                  file.rows?.find(r => r.step === stepNum)?.stepName ||
-                                  '';
-                                return (
-                                  <option key={`auto_${stepNum}`} value={String(stepNum)}>
-                                    Step {stepNum} {sName}
-                                  </option>
-                                );
-                              })}
-                            </optgroup>
-                          )}
-                          <optgroup label={`전체 Step (${allRecipeSteps.length})`}>
-                            {allRecipeSteps.map(st => (
-                              <option key={`all_${st.step}`} value={String(st.step)}>
-                                Step {st.step} {st.name}
-                                {st.duration !== undefined && st.duration !== null ? ` · ${st.duration.toFixed(0)}s` : ''}
-                                {detectedDepo.includes(st.step) ? ' ★' : ''}
-                              </option>
-                            ))}
-                          </optgroup>
-                        </select>
-                        <span className="w-[30px] shrink-0 text-right text-[9px] text-[#94A3B8] tabular-nums">{dateDisplay}</span>
+                        <span className="w-[27px] shrink-0 text-right text-[8.5px] text-[#94A3B8] tabular-nums">{dateDisplay}</span>
                         <button
                           type="button"
                           onClick={e => {
                             e.stopPropagation();
                             onRemoveFile(file.id);
                           }}
-                          className="shrink-0 w-4 text-[#CBD5E1] hover:text-[#DC2626] text-[10px] leading-none cursor-pointer"
+                          className="absolute right-0.5 top-1/2 -translate-y-1/2 w-[18px] h-[18px] rounded hidden group-hover:flex items-center justify-center bg-white border border-slate-300 text-[#94A3B8] hover:text-[#DC2626] hover:border-[#FCA5A5] text-[10px] leading-none cursor-pointer shadow-2xs"
                           title={`${file.fileName} 삭제`}
                           aria-label={`#${idx + 1} 삭제`}
                         >
