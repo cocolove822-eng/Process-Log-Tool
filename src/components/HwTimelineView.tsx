@@ -70,16 +70,7 @@ const buildLanes = (a: (k: string, d: string) => string): LaneDef[] => [
   },
   { key: 's_depo', side: 'start', title: 'Depo.', weight: 10, items: [it('start', 'depo_rfForwardAct', a('rf_power', 'Power'), 'Power')] },
   {
-    key: 's_plStable', side: 'start', title: 'PL Stable', weight: 14,
-    items: [
-      it('start', 'plStable_pyroAr', a('ar', 'Ar'), 'Ar'),
-      it('start', 'plStable_pyroH2', a('h2', 'H2'), 'H2'),
-      it('start', 'plStable_tvCtrlMode', a('tv_mode', 'T/V'), 'T/V'),
-    ],
-  },
-  { key: 's_pl', side: 'start', title: 'PL Step', weight: 10, items: [it('start', 'pl_rfForwardAct', a('rf_power', 'Power'), 'Power')] },
-  {
-    key: 'e_depo', side: 'end', title: 'Depo. Step', weight: 26,
+    key: 'e_depo', side: 'end', title: 'Depo. End', weight: 26,
     items: [
       it('end', 'depo_rfForwardAct', a('rf_power', 'Power'), 'Power'),
       it('end', 'depo_rfOffToStep', 'Step 전환', '전환'),
@@ -93,7 +84,16 @@ const buildLanes = (a: (k: string, d: string) => string): LaneDef[] => [
     ],
   },
   {
-    key: 'e_pl', side: 'end', title: 'PL Step', weight: 18,
+    key: 's_plStable', side: 'start', title: 'PL Stable', weight: 14,
+    items: [
+      it('start', 'plStable_pyroAr', a('ar', 'Ar'), 'Ar'),
+      it('start', 'plStable_pyroH2', a('h2', 'H2'), 'H2'),
+      it('start', 'plStable_tvCtrlMode', a('tv_mode', 'T/V'), 'T/V'),
+    ],
+  },
+  { key: 's_pl', side: 'start', title: 'PL', weight: 10, items: [it('start', 'pl_rfForwardAct', a('rf_power', 'Power'), 'Power')] },
+  {
+    key: 'e_pl', side: 'end', title: 'PL End', weight: 18,
     items: [
       it('end', 'pl_rfForwardAct', a('rf_power', 'Power'), 'Power'),
       it('end', 'pl_rfOffToStep', 'Step 전환', '전환'),
@@ -235,7 +235,12 @@ export const HwTimelineView: React.FC<Props> = ({
     const r = ranges[l.key];
     return 4 + ((v - r.lo) / (r.hi - r.lo)) * 92; // 양끝 4% 여백
   };
-  const startCount = lanes.filter(l => l.side === 'start').length;
+  // Depo. 구간(Stable → Depo. → End) | PL 구간(Stable → PL → End) 경계
+  const startCount = lanes.findIndex(l => l.key === 's_plStable');
+  /** 같은 구간 안에서 0 기준이 바뀌는 곳 (Step 시작 → RF Off) */
+  const isEndStart = (i: number) => lanes[i]?.side === 'end';
+  const divider = (i: number): React.CSSProperties | undefined =>
+    i === startCount ? { borderLeft: '3px solid #475569' } : isEndStart(i) ? { borderLeft: '2px solid #94A3B8' } : undefined;
 
   return (
     <table data-hw-timeline className="pd-grid w-full border-collapse font-sans text-[11px] table-fixed" style={{ tableLayout: 'fixed', minWidth: 1100 }}>
@@ -243,7 +248,7 @@ export const HwTimelineView: React.FC<Props> = ({
         <col style={noColStyle} />
         <col style={rcpColStyle} />
         {lanes.map((l, i) => (
-          <col key={l.key} style={{ width: `${(l.weight / totalW) * 100}%`, ...(i === startCount ? { borderLeft: '3px solid #475569' } : {}) }} />
+          <col key={l.key} style={{ width: `${(l.weight / totalW) * 100}%`, ...(divider(i) ?? {}) }} />
         ))}
       </colgroup>
       <thead className="sticky top-0 z-30 text-[11px] font-bold">
@@ -251,17 +256,17 @@ export const HwTimelineView: React.FC<Props> = ({
           <th rowSpan={3} style={noColStyle} className={thNoClass}>No.</th>
           <th rowSpan={3} style={rcpColStyle} className={thRcpClass}>RCP Name</th>
           <th colSpan={startCount} className={thFixedClass}>
-            <span className="inline-block mr-1 px-1.5 rounded bg-[#475569] text-white text-[10px] tracking-wide">START ▸</span>
-            H/W Control Start 시점 <span className="text-[10px] text-[#475569] font-normal">(0 = Step 시작, sec)</span>
+            <span className="inline-block mr-1 px-1.5 rounded bg-[#475569] text-white text-[10px] tracking-wide">DEPO ▸</span>
+            Depo. 구간 <span className="text-[10px] text-[#475569] font-normal">(Stable·Depo. 0 = Step 시작 · End 0 = RF Off, sec)</span>
           </th>
           <th colSpan={lanes.length - startCount} className={thFixedClass} style={{ borderLeft: '3px solid #475569' }}>
-            <span className="inline-block mr-1 px-1.5 rounded bg-[#475569] text-white text-[10px] tracking-wide">END ▸</span>
-            H/W Control End 시점 <span className="text-[10px] text-[#475569] font-normal">(0 = RF Off, sec)</span>
+            <span className="inline-block mr-1 px-1.5 rounded bg-[#475569] text-white text-[10px] tracking-wide">PL ▸</span>
+            PL 구간 <span className="text-[10px] text-[#475569] font-normal">(Stable·PL 0 = Step 시작 · End 0 = RF Off, sec)</span>
           </th>
         </tr>
         <tr className="border-b border-slate-400">
           {lanes.map((l, i) => (
-            <th key={l.key} className={thFixedClass} style={i === startCount ? { borderLeft: '3px solid #475569' } : undefined}>
+            <th key={l.key} className={thFixedClass} style={divider(i)}>
               {l.title}
             </th>
           ))}
@@ -273,7 +278,7 @@ export const HwTimelineView: React.FC<Props> = ({
               <th
                 key={l.key}
                 className="bg-[#F1F4F8] border border-slate-300 p-0 font-medium"
-                style={i === startCount ? { borderLeft: '3px solid #475569' } : undefined}
+                style={divider(i)}
               >
                 <div className="relative h-[16px] text-[9px] text-[#64748B] tabular-nums">
                   {r.ticks.map((t, ti) => (
@@ -344,7 +349,7 @@ export const HwTimelineView: React.FC<Props> = ({
                   <td
                     key={l.key}
                     className={`p-0 border ${cellBorderClass} align-middle`}
-                    style={li === startCount ? { borderLeft: '3px solid #475569' } : undefined}
+                    style={divider(li)}
                     title={tip}
                   >
                     <div className="relative" style={{ height: LANE_H }}>

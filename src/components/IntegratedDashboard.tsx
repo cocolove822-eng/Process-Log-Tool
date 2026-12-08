@@ -887,34 +887,34 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
   const hwTimingHeaders = [
     'No.',
     'RCP Name',
-    // Start (12 cols)
-    `Start Depo. Stable: ${getAlias('ar', 'Ar')}`,
-    `Start Depo. Stable: ${getAlias('n2o', 'N2O')}`,
-    `Start Depo. Stable: ${getAlias('nh3', 'NH3')}`,
-    `Start Depo. Stable: ${getAlias('pn2', 'PN2')}`,
-    `Start Depo. Stable: ${getAlias('h2', 'H2')}`,
-    `Start Depo. Stable: ${getAlias('sih4', 'SiH4')}`,
-    `Start Depo. Stable: ${getAlias('tv_mode', 'T/V')}`,
-    `Start Depo.: ${getAlias('rf_power', 'Power')}`,
-    `Start PL Stable: ${getAlias('ar', 'Ar')}`,
-    `Start PL Stable: ${getAlias('h2', 'H2')}`,
-    `Start PL Stable: ${getAlias('tv_mode', 'T/V')}`,
-    `Start PL: ${getAlias('rf_power', 'Power')}`,
-    // End (12 cols)
-    `End Depo.: ${getAlias('rf_power', 'Power')}`,
-    'End Depo.: RF Off→Step 전환',
-    `End Depo.: ${getAlias('tv_mode', 'T/V')}`,
-    `End Depo.: ${getAlias('sih4', 'SiH4')}`,
-    `End Depo.: ${getAlias('ar', 'Ar')}`,
-    `End Depo.: ${getAlias('n2o', 'N2O')}`,
-    `End Depo.: ${getAlias('nh3', 'NH3')}`,
-    `End Depo.: ${getAlias('pn2', 'PN2')}`,
-    `End Depo.: ${getAlias('h2', 'H2')}`,
-    `End PL: ${getAlias('rf_power', 'Power')}`,
-    'End PL: RF Off→Step 전환',
-    `End PL: ${getAlias('tv_mode', 'T/V')}`,
-    `End PL: ${getAlias('ar', 'Ar')}`,
-    `End PL: ${getAlias('h2', 'H2')}`,
+    // Depo. 구간: Stable → Depo. → End
+    `Depo. Stable: ${getAlias('ar', 'Ar')}`,
+    `Depo. Stable: ${getAlias('n2o', 'N2O')}`,
+    `Depo. Stable: ${getAlias('nh3', 'NH3')}`,
+    `Depo. Stable: ${getAlias('pn2', 'PN2')}`,
+    `Depo. Stable: ${getAlias('h2', 'H2')}`,
+    `Depo. Stable: ${getAlias('sih4', 'SiH4')}`,
+    `Depo. Stable: ${getAlias('tv_mode', 'T/V')}`,
+    `Depo.: ${getAlias('rf_power', 'Power')}`,
+    `Depo. End: ${getAlias('rf_power', 'Power')}`,
+    'Depo. End: RF Off→Step 전환',
+    `Depo. End: ${getAlias('tv_mode', 'T/V')}`,
+    `Depo. End: ${getAlias('sih4', 'SiH4')}`,
+    `Depo. End: ${getAlias('ar', 'Ar')}`,
+    `Depo. End: ${getAlias('n2o', 'N2O')}`,
+    `Depo. End: ${getAlias('nh3', 'NH3')}`,
+    `Depo. End: ${getAlias('pn2', 'PN2')}`,
+    `Depo. End: ${getAlias('h2', 'H2')}`,
+    // PL 구간: Stable → PL → End
+    `PL Stable: ${getAlias('ar', 'Ar')}`,
+    `PL Stable: ${getAlias('h2', 'H2')}`,
+    `PL Stable: ${getAlias('tv_mode', 'T/V')}`,
+    `PL: ${getAlias('rf_power', 'Power')}`,
+    `PL End: ${getAlias('rf_power', 'Power')}`,
+    'PL End: RF Off→Step 전환',
+    `PL End: ${getAlias('tv_mode', 'T/V')}`,
+    `PL End: ${getAlias('ar', 'Ar')}`,
+    `PL End: ${getAlias('h2', 'H2')}`,
     'End 기준 (0.0sec)'
   ];
   /** H/W Control 칸 문자열: '유지' / '전환 x.x' / 일반 값 */
@@ -941,10 +941,6 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
       hwTxt(s, 'depoStable_pyroSiH4', s.depoStable_pyroSiH4),
       hwTxt(s, 'depoStable_tvCtrlMode', s.depoStable_tvCtrlMode),
       hwTxt(s, 'depo_rfForwardAct', s.depo_rfForwardAct),
-      hwTxt(s, 'plStable_pyroAr', s.plStable_pyroAr),
-      hwTxt(s, 'plStable_pyroH2', s.plStable_pyroH2),
-      hwTxt(s, 'plStable_tvCtrlMode', s.plStable_tvCtrlMode),
-      hwTxt(s, 'pl_rfForwardAct', s.pl_rfForwardAct),
       hwTxt(e, 'depo_rfForwardAct', e.depo_rfForwardAct),
       fmtSec(e.depo_rfOffToStep, true),
       hwTxt(e, 'depo_tvCtrlMode', e.depo_tvCtrlMode),
@@ -954,6 +950,10 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
       hwTxt(e, 'depo_pyroNH3', e.depo_pyroNH3),
       hwTxt(e, 'depo_pyroPN2', e.depo_pyroPN2),
       hwTxt(e, 'depo_pyroH2', e.depo_pyroH2),
+      hwTxt(s, 'plStable_pyroAr', s.plStable_pyroAr),
+      hwTxt(s, 'plStable_pyroH2', s.plStable_pyroH2),
+      hwTxt(s, 'plStable_tvCtrlMode', s.plStable_tvCtrlMode),
+      hwTxt(s, 'pl_rfForwardAct', s.pl_rfForwardAct),
       hwTxt(e, 'pl_rfForwardAct', e.pl_rfForwardAct),
       fmtSec(e.pl_rfOffToStep, true),
       hwTxt(e, 'pl_tvCtrlMode', e.pl_tvCtrlMode),
@@ -2402,7 +2402,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   <col style={TABLE_COL_RCP_STYLE} />
                   {/* 나머지 26개 열 전부 균등 분할 */}
                   {Array.from({ length: 26 }).map((_, idx) => (
-                    <col key={idx} style={{ width: `${100 / 26}%`, minWidth: '44px', ...(idx === 12 ? { borderLeft: '3px solid #475569' } : {}) }} />
+                    <col key={idx} style={{ width: `${100 / 26}%`, minWidth: '44px', ...(idx === 17 ? { borderLeft: '3px solid #475569' } : idx === 8 || idx === 21 ? { borderLeft: '2px solid #94A3B8' } : {}) }} />
                   ))}
                 </colgroup>
                 <thead className="sticky top-0 z-30 border-b border-slate-400 text-[11px] font-bold font-sans">
@@ -2411,15 +2411,13 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     <th colSpan={2} style={{ width: '185px' }} className={TINT_FIXED_TH1}>
                       기본 정보
                     </th>
-                    <th colSpan={12} className={TINT_FIXED_TH1}>
-                      <div className="text-[11px] font-bold font-sans tracking-tight text-[#1E293B]"><span className="inline-block mr-1 px-1.5 rounded bg-[#475569] text-white text-[10px] tracking-wide">START ▸</span>H/W Control Start 시점 <span className="text-[10px] text-[#475569] font-normal">(sec)</span></div>
-                      <div className="text-[10px] text-[#475569] font-medium font-sans tracking-tight">(0.0sec = Step 시작)</div>
+                    <th colSpan={17} className={TINT_FIXED_TH1}>
+                      <div className="text-[11px] font-bold font-sans tracking-tight text-[#1E293B]"><span className="inline-block mr-1 px-1.5 rounded bg-[#475569] text-white text-[10px] tracking-wide">DEPO ▸</span>Depo. 구간 H/W Control 시점 <span className="text-[10px] text-[#475569] font-normal">(sec)</span></div>
+                      <div className="text-[10px] text-[#475569] font-medium font-sans tracking-tight">(Stable·Depo. = Step 시작이 0.0sec · End = RF Off가 0.0sec{results.some(r => isBbEndRow(r.hwEndRF)) ? ', BB 행은 Step 전환 시점' : ''})</div>
                     </th>
-                    <th colSpan={14} className={TINT_FIXED_TH1}>
-                      <div className="text-[11px] font-bold font-sans tracking-tight text-[#1E293B]"><span className="inline-block mr-1 px-1.5 rounded bg-[#475569] text-white text-[10px] tracking-wide">END ▸</span>H/W Control End 시점 <span className="text-[10px] text-[#475569] font-normal">(sec)</span></div>
-                      <div className="text-[10px] text-[#475569] font-medium font-sans tracking-tight">
-                        (0.0sec = RF Power Off(RF On 신호){results.some(r => isBbEndRow(r.hwEndRF)) ? ' · BB 행은 Step 전환 시점' : ''} · Step 전환 = RF Off 후 다음 Step까지)
-                      </div>
+                    <th colSpan={9} className={TINT_FIXED_TH1}>
+                      <div className="text-[11px] font-bold font-sans tracking-tight text-[#1E293B]"><span className="inline-block mr-1 px-1.5 rounded bg-[#475569] text-white text-[10px] tracking-wide">PL ▸</span>PL 구간 H/W Control 시점 <span className="text-[10px] text-[#475569] font-normal">(sec)</span></div>
+                      <div className="text-[10px] text-[#475569] font-medium font-sans tracking-tight">(Stable·PL = Step 시작이 0.0sec · End = RF Off가 0.0sec)</div>
                     </th>
                   </tr>
 
@@ -2427,18 +2425,14 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   <tr className="border-b border-slate-400">
                     <th rowSpan={3} style={TABLE_COL_NO_STYLE} className={TABLE_TH_NO_CLASS}>No.</th>
                     <th rowSpan={3} style={TABLE_COL_RCP_STYLE} className={TABLE_TH_RCP_CLASS}>RCP Name</th>
-                    {/* Start: Depo. Stable (7 cols) */}
+                    {/* Depo. 구간: Stable (7) → Depo. (1) → End (9) */}
                     <th colSpan={7} className={TINT_FIXED_TH1}>Depo. Stable</th>
-                    {/* Start: Depo. Power (1 col) */}
                     <th colSpan={1} className={TINT_FIXED_TH1}>Depo.</th>
-                    {/* Start: PL Stable (3 cols) */}
+                    <th colSpan={9} className={TINT_FIXED_TH1} title="0.0초 = RF Off">Depo. End</th>
+                    {/* PL 구간: Stable (3) → PL (1) → End (5) */}
                     <th colSpan={3} className={TINT_FIXED_TH1}>PL Stable</th>
-                    {/* Start: PL Power (1 col) */}
-                    <th colSpan={1} className={TINT_FIXED_TH1}>PL Step</th>
-                    {/* End: Depo. (8 cols) */}
-                    <th colSpan={9} className={TINT_FIXED_TH1}>Depo. Step</th>
-                    {/* End: PL (5 cols) */}
-                    <th colSpan={5} className={TINT_FIXED_TH1}>PL Step</th>
+                    <th colSpan={1} className={TINT_FIXED_TH1}>PL</th>
+                    <th colSpan={5} className={TINT_FIXED_TH1} title="0.0초 = RF Off">PL End</th>
                   </tr>
 
                   {/* Tier 2 Header - Subtle Parameter Sub-headers */}
@@ -2453,12 +2447,6 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     <th className={TINT_FIXED_TH2}>{getAlias('tv_mode', 'T/V')}</th>
                     {/* Start Depo. Power */}
                     <th className={`${TINT_FIXED_TH2} font-bold`}>{getAlias('rf_power', 'Power')}</th>
-                    {/* Start PL Stable */}
-                    <th className={TINT_FIXED_TH2}>{getAlias('ar', 'Ar')}</th>
-                    <th className={TINT_FIXED_TH2}>{getAlias('h2', 'H2')}</th>
-                    <th className={TINT_FIXED_TH2}>{getAlias('tv_mode', 'T/V')}</th>
-                    {/* Start PL Power */}
-                    <th className={`${TINT_FIXED_TH2} font-bold`}>{getAlias('rf_power', 'Power')}</th>
                     {/* End Depo. */}
                     <th className={`${TINT_FIXED_TH2} font-bold`}>{getAlias('rf_power', 'Power')}</th>
                     <th className={`${TINT_FIXED_TH2} leading-tight`} data-hw-offstep title="RF Off(0.0초) 후 다음 Step으로 넘어가기까지 걸린 시간">Step<br />전환</th>
@@ -2469,6 +2457,12 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     <th className={TINT_FIXED_TH2}>{getAlias('nh3', 'NH3')}</th>
                     <th className={TINT_FIXED_TH2}>{getAlias('pn2', 'PN2')}</th>
                     <th className={TINT_FIXED_TH2}>{getAlias('h2', 'H2')}</th>
+                    {/* Start PL Stable */}
+                    <th className={TINT_FIXED_TH2}>{getAlias('ar', 'Ar')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('h2', 'H2')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('tv_mode', 'T/V')}</th>
+                    {/* Start PL Power */}
+                    <th className={`${TINT_FIXED_TH2} font-bold`}>{getAlias('rf_power', 'Power')}</th>
                     {/* End PL */}
                     <th className={`${TINT_FIXED_TH2} font-bold`}>{getAlias('rf_power', 'Power')}</th>
                     <th className={`${TINT_FIXED_TH2} leading-tight`} data-hw-offstep title="RF Off(0.0초) 후 다음 Step으로 넘어가기까지 걸린 시간">Step<br />전환</th>
@@ -2595,12 +2589,6 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                         {renderCleanTd(s.depoStable_tvCtrlMode, false, false, false, hwStatusOf(s, 'depoStable_tvCtrlMode'))}
                         {/* Start Depo. Power (1 col) */}
                         {renderCleanTd(s.depo_rfForwardAct, false, false, false, hwStatusOf(s, 'depo_rfForwardAct'))}
-                        {/* Start PL Stable (3 cols) */}
-                        {renderCleanTd(s.plStable_pyroAr)}
-                        {renderCleanTd(s.plStable_pyroH2)}
-                        {renderCleanTd(s.plStable_tvCtrlMode)}
-                        {/* Start PL Power (1 col) */}
-                        {renderCleanTd(s.pl_rfForwardAct)}
                         {/* End Depo. Step (8 cols) */}
                         {renderCleanTd(e.depo_rfForwardAct, false, false, false, hwStatusOf(e, 'depo_rfForwardAct'), e.actReach?.depo_rfForwardAct)}
                         {renderCleanTd(e.depo_rfOffToStep)}
@@ -2611,6 +2599,12 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                         {renderCleanTd(e.depo_pyroNH3, false, false, false, hwStatusOf(e, 'depo_pyroNH3'))}
                         {renderCleanTd(e.depo_pyroPN2, false, false, false, hwStatusOf(e, 'depo_pyroPN2'))}
                         {renderCleanTd(e.depo_pyroH2, false, false, false, hwStatusOf(e, 'depo_pyroH2'))}
+                        {/* Start PL Stable (3 cols) */}
+                        {renderCleanTd(s.plStable_pyroAr)}
+                        {renderCleanTd(s.plStable_pyroH2)}
+                        {renderCleanTd(s.plStable_tvCtrlMode)}
+                        {/* Start PL Power (1 col) */}
+                        {renderCleanTd(s.pl_rfForwardAct)}
                         {/* End PL Step (4 cols) */}
                         {renderCleanTd(e.pl_rfForwardAct)}
                         {renderCleanTd(e.pl_rfOffToStep)}
