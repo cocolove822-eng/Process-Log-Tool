@@ -9,7 +9,6 @@ import {
   computeSpcChart,
   fmtSpc,
   readMetric,
-  SPC_DEFAULT_METRICS,
   SPC_METRICS,
   SPC_MIN_POINTS,
   SPC_RULE_LABEL,
@@ -274,7 +273,7 @@ const SpcChartView: React.FC<{
 /* ------------------------------------------------------------------ */
 export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunIdx, onSelectRunIdx }) => {
   const { theme } = useTheme();
-  const [metricIds, setMetricIds] = useState<string[]>(SPC_DEFAULT_METRICS);
+  const [metricIds, setMetricIds] = useState<string[]>([]);
   const [groupKey, setGroupKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
