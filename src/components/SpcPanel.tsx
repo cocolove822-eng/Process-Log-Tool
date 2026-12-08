@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CopyImageButton } from './CopyImageButton';
 import { Activity, Check, Copy, Info } from 'lucide-react';
 import { AnalysisFileResult, ParsedLogFile } from '../types/pecvd';
 import { useTheme } from '../context/ThemeContext';
@@ -277,7 +276,6 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
   const { theme } = useTheme();
   const [metricIds, setMetricIds] = useState<string[]>(SPC_DEFAULT_METRICS);
   const [groupKey, setGroupKey] = useState<string | null>(null);
-  const [baseCount, setBaseCount] = useState<number>(0);
   const [copied, setCopied] = useState(false);
 
   const allRuns = useMemo(() => buildSpcRuns(results, files), [results, files]);
@@ -292,9 +290,8 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
   );
   const mixed = activeGroup === ALL_GROUPS && groups.length > 1;
 
-  // 기준 구간 선택지: 처음 5·10·20개 (Run 수보다 작은 것만)
-  const baseOptions = [5, 10, 20].filter(k => k >= SPC_MIN_POINTS && k < runs.length);
-  const effBase = baseOptions.includes(baseCount) ? baseCount : 0;
+  // 관리선은 항상 전체 Run 기준
+  const effBase = 0;
 
   const charts = useMemo(
     () =>
@@ -356,12 +353,8 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
         <div className="flex items-center gap-2 flex-wrap">
           <span className="w-2 h-2 rounded-full bg-[#0EA5E9] shadow-xs" />
           <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor} whitespace-nowrap`}>[SPC] Run별 추세 관리도</h3>
-          <span className="text-[11px] text-[#475569] font-medium whitespace-nowrap">
-            (Run 시간 순 · 관리선 = 평균 ± 3σ, σ = 이동범위 평균 ÷ 1.128)
-          </span>
         </div>
         <div className="flex items-center gap-2">
-        <CopyImageButton fileName="SPC_Chart.png" />
         <button
           onClick={handleCopy}
           className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold ${theme.btnSecondary} rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer`}
@@ -382,7 +375,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
       </div>
 
       <div className="p-3 space-y-2.5">
-        {/* 설정 줄: 대상 Recipe · 관리선 기준 · 판정 규칙 */}
+        {/* 설정 줄: 대상 Recipe · 판정 규칙 */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px]">
           <label className="flex items-center gap-1.5">
             <span className="font-bold text-[#334155] whitespace-nowrap">대상 Recipe</span>
@@ -399,23 +392,6 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                 </option>
               ))}
               <option value={ALL_GROUPS}>전체 Run ({allRuns.length})</option>
-            </select>
-          </label>
-          <label className="flex items-center gap-1.5">
-            <span className="font-bold text-[#334155] whitespace-nowrap">관리선 기준</span>
-            <select
-              aria-label="관리선 기준"
-              value={effBase}
-              onChange={e => setBaseCount(Number(e.target.value))}
-              className="h-[26px] px-1.5 bg-white border border-slate-300 rounded-lg font-semibold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#2563EB]"
-              title="관리선(평균·±3σ)을 어떤 Run으로 계산할지 — 예: PM 전 Run만 기준으로 두고 이후 Run을 판정"
-            >
-              <option value={0}>전체 Run</option>
-              {baseOptions.map(k => (
-                <option key={k} value={k}>
-                  처음 {k}개 Run
-                </option>
-              ))}
             </select>
           </label>
           <div className="flex items-center gap-2.5 text-[10.5px] font-semibold text-[#475569]">
