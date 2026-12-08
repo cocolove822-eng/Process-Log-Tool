@@ -2315,7 +2315,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
         {/* ③ 중간단: [H/W Control 시점 분석 종합표] (Start & End) */}
         {/* Industrial Deep Slate & Titanium Metal Theme */}
         {/* --------------------------------------------------------- */}
-        <section ref={hwSectionRef} data-hw-section className={`${theme.cardBg} border ${theme.cardBorder} ${theme.cardRadius} overflow-hidden ${theme.cardShadow} transition-colors scroll-mt-[112px]`}>
+        <section ref={hwSectionRef} data-hw-section className={`${theme.cardBg} border ${theme.cardBorder} ${theme.cardRadius} overflow-hidden ${theme.cardShadow} transition-colors scroll-mt-[66px]`}>
           <div className={`px-3 py-1.5 ${theme.cardHeaderBg} ${theme.cardTitleColor} border-b ${theme.cardHeaderBorder} flex flex-wrap items-center justify-between gap-2`}>
             <div className="flex items-center gap-2.5 flex-wrap">
               <span className="w-2 h-2 rounded-full bg-[#3182F6] shadow-xs" />

@@ -1,7 +1,7 @@
 /**
  * '공정 종합분석' 탭 묶음 표시
  * - 카드들을 4개 묶음(① Recipe 확인 · ② 공정 결과 · ③ Sequence·Timing · ④ 추세 관리)으로 나눔
- * - 맨 위 바로가기 줄(스크롤해도 붙어 있음) + 묶음마다 색 띠(누르면 접기) + 카드 왼쪽 색 줄
+ * - 묶음마다 색 띠(누르면 접기) + 카드 왼쪽 색 줄
  * - 이상 건수: 묶음 안의 [data-issue] 표시 개수 + [data-issue-count] 값 합 (화면에서 직접 셈)
  */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -28,10 +28,6 @@ export const DASH_GROUPS: GroupDef[] = [
   { id: 'trend', num: '4', title: '추세 관리', question: 'Run마다 흔들리지 않나', color: '#0D9488', soft: '#F0FDFA', line: '#99F6E4', text: '#134E4A' },
 ];
 
-/** 상단 고정 높이: 머리줄(57px) + 바로가기 줄 */
-const NAV_TOP = 57;
-const NAV_H = 44;
-
 export interface DashSectionsProps {
   /** 묶음별 내용 (카드들) */
   content: Record<DashGroupId, React.ReactNode>;
@@ -54,7 +50,6 @@ export const DashSections: React.FC<DashSectionsProps> = ({ content, openSignal 
   const refs = useRef<Record<string, HTMLDivElement | null>>({});
   const [issues, setIssues] = useState<Record<string, number>>({});
   const [cards, setCards] = useState<Record<string, number>>({});
-  const [active, setActive] = useState<DashGroupId>('recipe');
 
   // 이상 건수 · 카드 수: 화면이 바뀔 때마다 다시 셈
   const recount = useCallback(() => {
@@ -85,22 +80,6 @@ export const DashSections: React.FC<DashSectionsProps> = ({ content, openSignal 
     };
   }, [recount]);
 
-  // 지금 보고 있는 묶음 (바로가기 칩 강조)
-  useEffect(() => {
-    const onScroll = () => {
-      const edge = NAV_TOP + NAV_H + 24;
-      let cur: DashGroupId = 'recipe';
-      for (const g of DASH_GROUPS) {
-        const el = refs.current[g.id];
-        if (el && el.getBoundingClientRect().top <= edge) cur = g.id;
-      }
-      setActive(cur);
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
   // 외부에서 펼치기 요청 (화면을 그리기 전에 펼쳐서, 이어지는 스크롤이 제자리로 가도록)
   useLayoutEffect(() => {
     if (!openSignal?.n) return;
@@ -108,60 +87,8 @@ export const DashSections: React.FC<DashSectionsProps> = ({ content, openSignal 
   }, [openSignal?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggle = (id: DashGroupId) => setCollapsed(c => (c.includes(id) ? c.filter(x => x !== id) : [...c, id]));
-  const jump = (id: DashGroupId) => {
-    setCollapsed(c => c.filter(x => x !== id));
-    requestAnimationFrame(() => {
-      const el = refs.current[id];
-      if (!el) return;
-      const y = el.getBoundingClientRect().top + window.scrollY - (NAV_TOP + NAV_H + 6);
-      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
-    });
-  };
-
   return (
     <div data-dash-sections className="space-y-3">
-      {/* 바로가기 줄 */}
-      <nav
-        data-dash-nav
-        className="sticky z-[35] -mx-0.5 px-2 py-1.5 flex flex-wrap items-center gap-1.5 bg-[#F8FAFC]/95 backdrop-blur border border-slate-300 rounded-xl shadow-xs"
-        style={{ top: NAV_TOP }}
-      >
-        <span className="text-[11px] font-bold text-[#475569] mr-0.5 whitespace-nowrap">바로가기</span>
-        {DASH_GROUPS.map(g => {
-          const on = active === g.id;
-          const n = issues[g.id] ?? 0;
-          return (
-            <button
-              key={g.id}
-              type="button"
-              data-dash-chip={g.id}
-              data-active={on || undefined}
-              onClick={() => jump(g.id)}
-              className="flex items-center gap-1.5 h-[28px] px-2.5 rounded-lg border text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap"
-              style={
-                on
-                  ? { backgroundColor: g.color, borderColor: g.color, color: '#fff' }
-                  : { backgroundColor: g.soft, borderColor: g.line, color: g.text }
-              }
-            >
-              <span>{g.num}</span>
-              <span>{g.title}</span>
-              {n > 0 && (
-                <span
-                  data-chip-issue
-                  title={`경고·이상 표시 ${n}개`}
-                  className="flex items-center gap-0.5 px-1 rounded-md text-[10.5px] font-bold"
-                  style={on ? { backgroundColor: 'rgba(255,255,255,0.25)', color: '#fff' } : { backgroundColor: '#FEF3C7', color: '#B45309' }}
-                >
-                  <AlertTriangle className="w-3 h-3" />
-                  {n}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
-
       {DASH_GROUPS.map(g => {
         const isCol = collapsed.includes(g.id);
         const n = issues[g.id] ?? 0;
