@@ -32,6 +32,7 @@ import {
 } from '../types/pecvd';
 import { copyTableToClipboard } from '../utils/exportUtils';
 import { fmtHwStatus, hwBoundaryBadge, hwStatusOf, isBbEndRow } from '../utils/hwStatus';
+import { hwOrderViolations } from '../utils/hwOrder';
 import { normalizeCriteria } from '../utils/analyzer';
 import { interpolateCTCL } from '../utils/ctclParser';
 import { SequenceGanttVisualizer } from './SequenceGanttVisualizer';
@@ -2514,6 +2515,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     const isMulti = r.totalDepoStepsInFile && r.totalDepoStepsInFile > 1;
                     const isSelected = selectedRunIdx === idx;
                     if (hideRow(idx)) return null;
+                    const orderViol = hwOrderViolations(r);
 
                     const renderCleanTd = (
                       val: number | null | undefined,
@@ -2521,9 +2523,13 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       isAlarm = false,
                       isWarn = false,
                       status?: 'keep' | 'trans',
-                      actReach?: number | null
+                      actReach?: number | null,
+                      orderKey?: string
                     ) => {
                       const formatted = fmtSec(val, true);
+                      // 동작 순서 위반 (Gas → T/V → RF / SiH4 → RF → T/V → Gas) → 경보
+                      const orderMsg = orderKey && !status ? orderViol[orderKey] : undefined;
+                      if (orderMsg) isAlarm = true;
                       const cellStyle = getSelectedTdStyle(isSelected, false, isLast);
 
                       // BB / 연속 Depo: '유지'·'전환' 칸은 주의·경보 판정 제외
@@ -2555,6 +2561,8 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                         <td
                           className={`py-1 px-0.5 border ${theme.tableCellBorder} text-center align-middle font-sans tabular-nums text-[11px] font-bold text-slate-900 whitespace-nowrap`}
                           style={cellStyle}
+                          title={orderMsg}
+                          data-hw-order={orderMsg ? orderKey : undefined}
                         >
                           {isAlarm || isWarn ? (
                             renderAlarmSpan(formatted, isAlarm ? 'alarm' : 'warning')
@@ -2580,37 +2588,37 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       >
                         {renderHwLeftCells(r, idx, isSelected)}
                         {/* Start Depo. Stable (7 cols) */}
-                        {renderCleanTd(s.depoStable_pyroAr, false, false, false, hwStatusOf(s, 'depoStable_pyroAr'))}
-                        {renderCleanTd(s.depoStable_pyroN2O, false, false, false, hwStatusOf(s, 'depoStable_pyroN2O'))}
-                        {renderCleanTd(s.depoStable_pyroNH3, false, false, false, hwStatusOf(s, 'depoStable_pyroNH3'))}
-                        {renderCleanTd(s.depoStable_pyroPN2, false, false, false, hwStatusOf(s, 'depoStable_pyroPN2'))}
-                        {renderCleanTd(s.depoStable_pyroH2, false, false, false, hwStatusOf(s, 'depoStable_pyroH2'))}
-                        {renderCleanTd(s.depoStable_pyroSiH4, false, false, false, hwStatusOf(s, 'depoStable_pyroSiH4'))}
-                        {renderCleanTd(s.depoStable_tvCtrlMode, false, false, false, hwStatusOf(s, 'depoStable_tvCtrlMode'))}
+                        {renderCleanTd(s.depoStable_pyroAr, false, false, false, hwStatusOf(s, 'depoStable_pyroAr'), undefined, 'start:depoStable_pyroAr')}
+                        {renderCleanTd(s.depoStable_pyroN2O, false, false, false, hwStatusOf(s, 'depoStable_pyroN2O'), undefined, 'start:depoStable_pyroN2O')}
+                        {renderCleanTd(s.depoStable_pyroNH3, false, false, false, hwStatusOf(s, 'depoStable_pyroNH3'), undefined, 'start:depoStable_pyroNH3')}
+                        {renderCleanTd(s.depoStable_pyroPN2, false, false, false, hwStatusOf(s, 'depoStable_pyroPN2'), undefined, 'start:depoStable_pyroPN2')}
+                        {renderCleanTd(s.depoStable_pyroH2, false, false, false, hwStatusOf(s, 'depoStable_pyroH2'), undefined, 'start:depoStable_pyroH2')}
+                        {renderCleanTd(s.depoStable_pyroSiH4, false, false, false, hwStatusOf(s, 'depoStable_pyroSiH4'), undefined, 'start:depoStable_pyroSiH4')}
+                        {renderCleanTd(s.depoStable_tvCtrlMode, false, false, false, hwStatusOf(s, 'depoStable_tvCtrlMode'), undefined, 'start:depoStable_tvCtrlMode')}
                         {/* Start Depo. Power (1 col) */}
-                        {renderCleanTd(s.depo_rfForwardAct, false, false, false, hwStatusOf(s, 'depo_rfForwardAct'))}
+                        {renderCleanTd(s.depo_rfForwardAct, false, false, false, hwStatusOf(s, 'depo_rfForwardAct'), undefined, 'start:depo_rfForwardAct')}
                         {/* End Depo. Step (8 cols) */}
-                        {renderCleanTd(e.depo_rfForwardAct, false, false, false, hwStatusOf(e, 'depo_rfForwardAct'), e.actReach?.depo_rfForwardAct)}
-                        {renderCleanTd(e.depo_rfOffToStep)}
-                        {renderCleanTd(e.depo_tvCtrlMode, false, false, e.depo_tvCtrlMode !== null && e.depo_tvCtrlMode > 3.0, hwStatusOf(e, 'depo_tvCtrlMode'), e.actReach?.depo_tvCtrlMode)}
-                        {renderCleanTd(e.depo_pyroSiH4, false, e.depo_pyroSiH4 !== null && e.depo_pyroSiH4 > 0.1, false, hwStatusOf(e, 'depo_pyroSiH4'))}
-                        {renderCleanTd(e.depo_pyroAr, false, false, false, hwStatusOf(e, 'depo_pyroAr'))}
-                        {renderCleanTd(e.depo_pyroN2O, false, false, false, hwStatusOf(e, 'depo_pyroN2O'))}
-                        {renderCleanTd(e.depo_pyroNH3, false, false, false, hwStatusOf(e, 'depo_pyroNH3'))}
-                        {renderCleanTd(e.depo_pyroPN2, false, false, false, hwStatusOf(e, 'depo_pyroPN2'))}
-                        {renderCleanTd(e.depo_pyroH2, false, false, false, hwStatusOf(e, 'depo_pyroH2'))}
+                        {renderCleanTd(e.depo_rfForwardAct, false, false, false, hwStatusOf(e, 'depo_rfForwardAct'), e.actReach?.depo_rfForwardAct, 'end:depo_rfForwardAct')}
+                        {renderCleanTd(e.depo_rfOffToStep, false, false, false, undefined, undefined, 'end:depo_rfOffToStep')}
+                        {renderCleanTd(e.depo_tvCtrlMode, false, false, e.depo_tvCtrlMode !== null && e.depo_tvCtrlMode > 3.0, hwStatusOf(e, 'depo_tvCtrlMode'), e.actReach?.depo_tvCtrlMode, 'end:depo_tvCtrlMode')}
+                        {renderCleanTd(e.depo_pyroSiH4, false, e.depo_pyroSiH4 !== null && e.depo_pyroSiH4 > 0.1, false, hwStatusOf(e, 'depo_pyroSiH4'), undefined, 'end:depo_pyroSiH4')}
+                        {renderCleanTd(e.depo_pyroAr, false, false, false, hwStatusOf(e, 'depo_pyroAr'), undefined, 'end:depo_pyroAr')}
+                        {renderCleanTd(e.depo_pyroN2O, false, false, false, hwStatusOf(e, 'depo_pyroN2O'), undefined, 'end:depo_pyroN2O')}
+                        {renderCleanTd(e.depo_pyroNH3, false, false, false, hwStatusOf(e, 'depo_pyroNH3'), undefined, 'end:depo_pyroNH3')}
+                        {renderCleanTd(e.depo_pyroPN2, false, false, false, hwStatusOf(e, 'depo_pyroPN2'), undefined, 'end:depo_pyroPN2')}
+                        {renderCleanTd(e.depo_pyroH2, false, false, false, hwStatusOf(e, 'depo_pyroH2'), undefined, 'end:depo_pyroH2')}
                         {/* Start PL Stable (3 cols) */}
-                        {renderCleanTd(s.plStable_pyroAr)}
-                        {renderCleanTd(s.plStable_pyroH2)}
-                        {renderCleanTd(s.plStable_tvCtrlMode)}
+                        {renderCleanTd(s.plStable_pyroAr, false, false, false, undefined, undefined, 'start:plStable_pyroAr')}
+                        {renderCleanTd(s.plStable_pyroH2, false, false, false, undefined, undefined, 'start:plStable_pyroH2')}
+                        {renderCleanTd(s.plStable_tvCtrlMode, false, false, false, undefined, undefined, 'start:plStable_tvCtrlMode')}
                         {/* Start PL Power (1 col) */}
-                        {renderCleanTd(s.pl_rfForwardAct)}
+                        {renderCleanTd(s.pl_rfForwardAct, false, false, false, undefined, undefined, 'start:pl_rfForwardAct')}
                         {/* End PL Step (4 cols) */}
-                        {renderCleanTd(e.pl_rfForwardAct)}
-                        {renderCleanTd(e.pl_rfOffToStep)}
-                        {renderCleanTd(e.pl_tvCtrlMode, false, false, e.pl_tvCtrlMode !== null && e.pl_tvCtrlMode > 5.0)}
-                        {renderCleanTd(e.pl_pyroAr)}
-                        {renderCleanTd(e.pl_pyroH2, true)}
+                        {renderCleanTd(e.pl_rfForwardAct, false, false, false, undefined, undefined, 'end:pl_rfForwardAct')}
+                        {renderCleanTd(e.pl_rfOffToStep, false, false, false, undefined, undefined, 'end:pl_rfOffToStep')}
+                        {renderCleanTd(e.pl_tvCtrlMode, false, false, e.pl_tvCtrlMode !== null && e.pl_tvCtrlMode > 5.0, undefined, undefined, 'end:pl_tvCtrlMode')}
+                        {renderCleanTd(e.pl_pyroAr, false, false, false, undefined, undefined, 'end:pl_pyroAr')}
+                        {renderCleanTd(e.pl_pyroH2, true, false, false, undefined, undefined, 'end:pl_pyroH2')}
                       </tr>
                     );
                   })}

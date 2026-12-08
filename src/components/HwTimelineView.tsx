@@ -1,6 +1,7 @@
 import React from 'react';
 import { AnalysisFileResult } from '../types/pecvd';
 import { hwStatusOf } from '../utils/hwStatus';
+import { hwOrderViolations } from '../utils/hwOrder';
 
 /**
  * H/W Control 시점 — 타임라인(그림) 보기
@@ -158,7 +159,7 @@ export const HwTimelineLegend: React.FC = () => (
     </span>
     <span className="inline-flex items-center gap-1 whitespace-nowrap">
       <span className="inline-flex w-3 justify-center"><Marker shape="circle" color="#64748B" alarm size={8} /></span>
-      <span>빨간 테두리 = 주의·경보</span>
+      <span>빨간 테두리 = 주의·경보 · 동작 순서 위반</span>
     </span>
   </div>
 );
@@ -305,6 +306,7 @@ export const HwTimelineView: React.FC<Props> = ({
       <tbody>
         {visIdx.map(idx => {
           const r = results[idx];
+          const orderViol = hwOrderViolations(r);
           const isSelected = selectedRunIdx === idx;
           return (
             <tr
@@ -318,7 +320,7 @@ export const HwTimelineView: React.FC<Props> = ({
               {lanes.map((l, li) => {
                 const rg = ranges[l.key];
                 const kept: string[] = [];
-                const pts: { item: ItemDef; v: number; hollow: boolean; alarm: boolean }[] = [];
+                const pts: { item: ItemDef; v: number; hollow: boolean; alarm: boolean; why?: string }[] = [];
                 l.items.forEach(item => {
                   const row = rowOf(r, item.side);
                   const st = hwStatusOf(row as never, item.field);
@@ -328,7 +330,8 @@ export const HwTimelineView: React.FC<Props> = ({
                   }
                   const v = valOf(row, item.field);
                   if (v === null) return;
-                  pts.push({ item, v, hollow: st === 'trans', alarm: !st && !!item.alarm?.(v) });
+                  const why = !st ? orderViol[`${item.side}:${item.field}`] : undefined;
+                  pts.push({ item, v, hollow: st === 'trans', alarm: !st && (!!item.alarm?.(v) || !!why), why });
                 });
                 // 거의 같은 시점의 점들은 하나의 묶음으로 (줄 높이 안에 정리)
                 const sorted = [...pts].sort((a, b) => a.v - b.v);
@@ -342,6 +345,7 @@ export const HwTimelineView: React.FC<Props> = ({
                 const tip = [
                   `${l.side === 'start' ? 'START' : 'END'} · ${l.title}`,
                   ...[...pts].sort((a, b) => a.v - b.v).map(p => `${p.item.label}: ${p.hollow ? '전환 ' : ''}${fmt(p.v)}초${p.alarm ? ' ⚠' : ''}`),
+                  ...pts.filter(p => p.why).map(p => `⚠ ${p.why}`),
                   ...kept.map(k => `${k}: 유지`),
                   ...(pts.length === 0 && kept.length === 0 ? ['값 없음'] : []),
                 ].join('\n');
