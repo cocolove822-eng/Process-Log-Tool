@@ -1,5 +1,6 @@
 import React, { useState, useRef, useMemo } from 'react';
 import { displayRecipeName } from '../utils/recipeName';
+import { useStoredState } from '../utils/trendStore';
 import {
   Copy,
   Check,
@@ -36,6 +37,7 @@ import { interpolateCTCL } from '../utils/ctclParser';
 import { SequenceGanttVisualizer } from './SequenceGanttVisualizer';
 import { DashSections } from './DashGroups';
 import { SpcPanel } from './SpcPanel';
+import { HwTimelineView, HwTimelineLegend } from './HwTimelineView';
 import { SequenceCheckPanel } from './SequenceCheckPanel';
 import { CompareBadge, CompareBar, CompareCard, COMPARE_TINTS, resultKey } from './ComparePanel';
 import { useTheme } from '../context/ThemeContext';
@@ -960,6 +962,51 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
       isBbEndRow(e) ? 'Step 전환(BB)' : 'RF Off'
     ];
   });
+
+  const [hwView, setHwView] = useStoredState<'table' | 'timeline'>('hw.view', 'timeline');
+  /** H/W Control 표·타임라인 공통: No. · RCP Name 두 칸 */
+  const renderHwLeftCells = (r: AnalysisFileResult, idx: number, isSelected: boolean) => {
+    const s = r.hwStart;
+    const e = r.hwEndRF;
+    const bbBadge = hwBoundaryBadge(s, e);
+    const isMulti = r.totalDepoStepsInFile && r.totalDepoStepsInFile > 1;
+    return (
+      <>
+                        <td style={getSelectedTdStyle(isSelected, true, false, TABLE_COL_NO_STYLE)} className={`${TABLE_TD_NO_CLASS} ${NO_CELL_LINK_CLASS}`} data-no-cell onClick={e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && onToggleCompare) { onToggleCompare(resultKey(r)); return; } focusTimeline(idx); }} title="눌러서 이 Recipe의 공정 Sequence 타임라인 보기 · Ctrl + 클릭 = 비교에 추가·빼기">
+                          {isMulti ? (
+                            <span className={`inline-block px-1.5 py-0.5 rounded ${theme.subRowBadge} font-mono font-bold text-[10px]`}>
+                              {s.no}
+                            </span>
+                          ) : (
+                            <span className="font-bold">{s.no}</span>
+                          )}
+                        </td>
+                        <td style={getSelectedTdStyle(isSelected, false, false, TABLE_COL_RCP_STYLE)} className={TABLE_TD_RCP_CLASS} title={s.rcpName}>
+                          <div className="flex items-center gap-1 justify-start text-left truncate px-0.5"><CompareBadge slot={slotOf(idx)} />
+                            <span className="truncate">{displayRecipeName(s.rcpName)}</span>
+                            {isMulti && (
+                              <span className={`text-[9px] px-1 py-0.2 rounded ${theme.subRowBadge} font-mono font-medium shrink-0`}>
+                                Depo {r.subIndex}
+                              </span>
+                            )}
+                            {bbBadge && (
+                              <span
+                                title={bbBadge.title}
+                                className="text-[9px] px-1 py-0.2 rounded bg-sky-100 text-sky-800 border border-sky-300 dark:bg-sky-900/50 dark:text-sky-200 dark:border-sky-600 font-mono font-bold shrink-0 cursor-help"
+                              >
+                                {bbBadge.label}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+      </>
+    );
+  };
+  const hwRowClass = (idx: number, isSelected: boolean) => {
+    const r = results[idx];
+    const isMulti = r.totalDepoStepsInFile && r.totalDepoStepsInFile > 1;
+    return `transition-colors ${isSelected ? 'bg-[#E0ECFF]' : isMulti ? theme.subRowBg : (idx % 2 === 0 ? theme.tableRowBg : theme.tableRowAltBg)} ${theme.tableRowHover}`;
+  };
 
   // 3. 편차 & Uniformity 판정 Headers & Rows
   const ecHeaders = [
@@ -2284,6 +2331,20 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
+              <div data-hw-view className="flex items-center gap-0.5 bg-[#D5DCE5] p-0.5 rounded-xl border border-slate-300" role="radiogroup" aria-label="H/W Control 보기 방식">
+                {([['timeline', '타임라인'], ['table', '표']] as const).map(([v, label]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={hwView === v}
+                    onClick={() => setHwView(v)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] cursor-pointer transition-colors ${hwView === v ? 'bg-white text-[#2563EB] font-bold shadow-2xs' : 'text-[#475569] hover:text-[#0F172A]'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               <button
                 onClick={() => handleCopy('hw-timing-table', hwTimingHeaders, visRows(hwTimingRows))}
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold ${theme.btnSecondary} rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer`}
@@ -2305,9 +2366,35 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
 
 
 
+          {hwView === 'timeline' && (
+            <>
+              <div className="px-3 py-1.5 border-b border-slate-200 bg-[#F8FAFC]">
+                <HwTimelineLegend />
+              </div>
+              <div className="w-full overflow-x-auto scrollbar-thin max-h-[460px]">
+                <HwTimelineView
+                  results={results}
+                  getAlias={getAlias}
+                  selectedRunIdx={selectedRunIdx}
+                  hideRow={hideRow}
+                  onRowClick={handleRowClick}
+                  rowClassName={hwRowClass}
+                  rowStyle={rowTint}
+                  renderLeftCells={renderHwLeftCells}
+                  noColStyle={TABLE_COL_NO_STYLE}
+                  rcpColStyle={TABLE_COL_RCP_STYLE}
+                  thFixedClass={TINT_FIXED_TH1}
+                  thNoClass={TABLE_TH_NO_CLASS}
+                  thRcpClass={TABLE_TH_RCP_CLASS}
+                  cellBorderClass={theme.tableCellBorder}
+                />
+              </div>
+            </>
+          )}
           {/* ============================================================== */}
           {/* 전체 채널 상세 뷰 (24열) - 공정 중 실제 값과 디자인 100% 동일 */}
           {/* ============================================================== */}
+          {hwView === 'table' && (
           <div className="w-full overflow-x-auto scrollbar-thin max-h-[460px]">
               <table className={`pd-grid w-full text-center border-collapse font-sans whitespace-nowrap text-[11px] border ${theme.tableBorder} table-fixed`} style={{ tableLayout: 'fixed' }}>
                 <colgroup>
@@ -2430,7 +2517,6 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   {results.map((r, idx) => {
                     const s = r.hwStart;
                     const e = r.hwEndRF;
-                    const bbBadge = hwBoundaryBadge(s, e);
                     const isMulti = r.totalDepoStepsInFile && r.totalDepoStepsInFile > 1;
                     const isSelected = selectedRunIdx === idx;
                     if (hideRow(idx)) return null;
@@ -2498,33 +2584,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                               : (idx % 2 === 0 ? theme.tableRowBg : theme.tableRowAltBg)
                         } ${theme.tableRowHover}`}
                       >
-                        <td style={getSelectedTdStyle(isSelected, true, false, TABLE_COL_NO_STYLE)} className={`${TABLE_TD_NO_CLASS} ${NO_CELL_LINK_CLASS}`} data-no-cell onClick={e => { e.stopPropagation(); if ((e.ctrlKey || e.metaKey) && onToggleCompare) { onToggleCompare(resultKey(r)); return; } focusTimeline(idx); }} title="눌러서 이 Recipe의 공정 Sequence 타임라인 보기 · Ctrl + 클릭 = 비교에 추가·빼기">
-                          {isMulti ? (
-                            <span className={`inline-block px-1.5 py-0.5 rounded ${theme.subRowBadge} font-mono font-bold text-[10px]`}>
-                              {s.no}
-                            </span>
-                          ) : (
-                            <span className="font-bold">{s.no}</span>
-                          )}
-                        </td>
-                        <td style={getSelectedTdStyle(isSelected, false, false, TABLE_COL_RCP_STYLE)} className={TABLE_TD_RCP_CLASS} title={s.rcpName}>
-                          <div className="flex items-center gap-1 justify-start text-left truncate px-0.5"><CompareBadge slot={slotOf(idx)} />
-                            <span className="truncate">{displayRecipeName(s.rcpName)}</span>
-                            {isMulti && (
-                              <span className={`text-[9px] px-1 py-0.2 rounded ${theme.subRowBadge} font-mono font-medium shrink-0`}>
-                                Depo {r.subIndex}
-                              </span>
-                            )}
-                            {bbBadge && (
-                              <span
-                                title={bbBadge.title}
-                                className="text-[9px] px-1 py-0.2 rounded bg-sky-100 text-sky-800 border border-sky-300 dark:bg-sky-900/50 dark:text-sky-200 dark:border-sky-600 font-mono font-bold shrink-0 cursor-help"
-                              >
-                                {bbBadge.label}
-                              </span>
-                            )}
-                          </div>
-                        </td>
+                        {renderHwLeftCells(r, idx, isSelected)}
                         {/* Start Depo. Stable (7 cols) */}
                         {renderCleanTd(s.depoStable_pyroAr, false, false, false, hwStatusOf(s, 'depoStable_pyroAr'))}
                         {renderCleanTd(s.depoStable_pyroN2O, false, false, false, hwStatusOf(s, 'depoStable_pyroN2O'))}
@@ -2563,6 +2623,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                 </tbody>
               </table>
             </div>
+          )}
         </section>
 
         {/* ③-2 [Sequence 판정] BB Mode · Specific Gas 적용 여부 (H/W Control 바로 아래) */}

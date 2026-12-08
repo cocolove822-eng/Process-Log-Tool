@@ -1,0 +1,415 @@
+import React from 'react';
+import { AnalysisFileResult } from '../types/pecvd';
+import { hwStatusOf } from '../utils/hwStatus';
+
+/**
+ * H/W Control 시점 — 타임라인(그림) 보기
+ *
+ * 한 Run = 한 줄. Step별 작은 시간축 위에 H/W가 동작한 시점을 점으로 찍는다.
+ * - 같은 열(Step)의 시간축 범위는 화면에 보이는 모든 Run 공통 → 위아래로 위치 비교
+ * - 모양: Gas = 동그라미, T/V = 마름모, Power = 네모, RF Off→Step 전환 = 세로 막대
+ * - '전환' 칸은 속 빈 점, '유지' 칸은 점 없음 (마우스 올리면 목록에 표시)
+ * - 주의·경보 기준(기존 표와 동일)에 걸리면 점 둘레에 빨간 테두리
+ */
+
+type Shape = 'circle' | 'diamond' | 'square' | 'bar';
+type Side = 'start' | 'end';
+
+interface ItemDef {
+  side: Side;
+  field: string;
+  label: string;
+  color: string;
+  shape: Shape;
+  /** 주의·경보 판정 (기존 표와 동일 기준) */
+  alarm?: (v: number) => boolean;
+}
+
+interface LaneDef {
+  key: string;
+  side: Side;
+  title: string;
+  items: ItemDef[];
+  /** 열 너비 비율 */
+  weight: number;
+}
+
+export const HW_COLORS: Record<string, { color: string; shape: Shape }> = {
+  Ar: { color: '#F59E0B', shape: 'circle' },
+  N2O: { color: '#8B5CF6', shape: 'circle' },
+  NH3: { color: '#16A34A', shape: 'circle' },
+  PN2: { color: '#64748B', shape: 'circle' },
+  H2: { color: '#EC4899', shape: 'circle' },
+  SiH4: { color: '#B45309', shape: 'circle' },
+  'T/V': { color: '#0D9488', shape: 'diamond' },
+  Power: { color: '#2563EB', shape: 'square' },
+  '전환': { color: '#334155', shape: 'bar' },
+};
+
+const it = (side: Side, field: string, label: string, kind: keyof typeof HW_COLORS, alarm?: (v: number) => boolean): ItemDef => ({
+  side,
+  field,
+  label,
+  color: HW_COLORS[kind].color,
+  shape: HW_COLORS[kind].shape,
+  alarm,
+});
+
+const buildLanes = (a: (k: string, d: string) => string): LaneDef[] => [
+  {
+    key: 's_depoStable', side: 'start', title: 'Depo. Stable', weight: 26,
+    items: [
+      it('start', 'depoStable_pyroAr', a('ar', 'Ar'), 'Ar'),
+      it('start', 'depoStable_pyroN2O', a('n2o', 'N2O'), 'N2O'),
+      it('start', 'depoStable_pyroNH3', a('nh3', 'NH3'), 'NH3'),
+      it('start', 'depoStable_pyroPN2', a('pn2', 'PN2'), 'PN2'),
+      it('start', 'depoStable_pyroH2', a('h2', 'H2'), 'H2'),
+      it('start', 'depoStable_pyroSiH4', a('sih4', 'SiH4'), 'SiH4'),
+      it('start', 'depoStable_tvCtrlMode', a('tv_mode', 'T/V'), 'T/V'),
+    ],
+  },
+  { key: 's_depo', side: 'start', title: 'Depo.', weight: 10, items: [it('start', 'depo_rfForwardAct', a('rf_power', 'Power'), 'Power')] },
+  {
+    key: 's_plStable', side: 'start', title: 'PL Stable', weight: 14,
+    items: [
+      it('start', 'plStable_pyroAr', a('ar', 'Ar'), 'Ar'),
+      it('start', 'plStable_pyroH2', a('h2', 'H2'), 'H2'),
+      it('start', 'plStable_tvCtrlMode', a('tv_mode', 'T/V'), 'T/V'),
+    ],
+  },
+  { key: 's_pl', side: 'start', title: 'PL Step', weight: 10, items: [it('start', 'pl_rfForwardAct', a('rf_power', 'Power'), 'Power')] },
+  {
+    key: 'e_depo', side: 'end', title: 'Depo. Step', weight: 26,
+    items: [
+      it('end', 'depo_rfForwardAct', a('rf_power', 'Power'), 'Power'),
+      it('end', 'depo_rfOffToStep', 'Step 전환', '전환'),
+      it('end', 'depo_tvCtrlMode', a('tv_mode', 'T/V'), 'T/V', v => v > 3.0),
+      it('end', 'depo_pyroSiH4', a('sih4', 'SiH4'), 'SiH4', v => v > 0.1),
+      it('end', 'depo_pyroAr', a('ar', 'Ar'), 'Ar'),
+      it('end', 'depo_pyroN2O', a('n2o', 'N2O'), 'N2O'),
+      it('end', 'depo_pyroNH3', a('nh3', 'NH3'), 'NH3'),
+      it('end', 'depo_pyroPN2', a('pn2', 'PN2'), 'PN2'),
+      it('end', 'depo_pyroH2', a('h2', 'H2'), 'H2'),
+    ],
+  },
+  {
+    key: 'e_pl', side: 'end', title: 'PL Step', weight: 18,
+    items: [
+      it('end', 'pl_rfForwardAct', a('rf_power', 'Power'), 'Power'),
+      it('end', 'pl_rfOffToStep', 'Step 전환', '전환'),
+      it('end', 'pl_tvCtrlMode', a('tv_mode', 'T/V'), 'T/V', v => v > 5.0),
+      it('end', 'pl_pyroAr', a('ar', 'Ar'), 'Ar'),
+      it('end', 'pl_pyroH2', a('h2', 'H2'), 'H2'),
+    ],
+  },
+];
+
+type RowLike = Record<string, unknown> & { cellStatus?: Partial<Record<string, 'keep' | 'trans'>> };
+const rowOf = (r: AnalysisFileResult, side: Side): RowLike =>
+  (side === 'start' ? r.hwStart : r.hwEndRF) as unknown as RowLike;
+const valOf = (row: RowLike, field: string): number | null => {
+  const v = row?.[field];
+  return typeof v === 'number' && isFinite(v) ? v : null;
+};
+
+/** 보기 좋은 눈금 간격 */
+const niceStep = (span: number) => {
+  const raw = span / 3;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const m = raw / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
+};
+
+const fmt = (v: number) => (v > 0 ? '+' : '') + v.toFixed(1);
+
+const Marker: React.FC<{ shape: Shape; color: string; hollow?: boolean; alarm?: boolean; size?: number }> = ({
+  shape,
+  color,
+  hollow,
+  alarm,
+  size = 8,
+}) => {
+  const ring = alarm ? `0 0 0 2px #FFFFFF, 0 0 0 3.5px #DC2626` : '0 0 0 1px #FFFFFF';
+  const base: React.CSSProperties = {
+    width: size,
+    height: size,
+    backgroundColor: hollow ? '#FFFFFF' : color,
+    border: `1.5px solid ${color}`,
+    boxShadow: ring,
+    boxSizing: 'border-box',
+  };
+  if (shape === 'bar') return <span style={{ ...base, width: size >= 8 ? 3 : 2, height: size >= 8 ? size + 6 : size, border: 'none', backgroundColor: color, boxShadow: alarm ? ring : undefined, borderRadius: 1 }} />;
+  if (shape === 'circle') return <span style={{ ...base, borderRadius: '50%' }} />;
+  if (shape === 'diamond') return <span style={{ ...base, width: size - 1, height: size - 1, transform: 'rotate(45deg)', borderRadius: 1 }} />;
+  return <span style={{ ...base, borderRadius: 1.5 }} />;
+};
+
+export const HwTimelineLegend: React.FC = () => (
+  <div data-hw-legend className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[#475569]">
+    {Object.entries(HW_COLORS).map(([k, d]) => (
+      <span key={k} className="inline-flex items-center gap-1 whitespace-nowrap">
+        <span className="inline-flex w-3 justify-center"><Marker shape={d.shape} color={d.color} size={8} /></span>
+        <span className="font-semibold">{k === '전환' ? 'RF Off→Step 전환' : k}</span>
+      </span>
+    ))}
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      <span className="inline-flex w-3 justify-center"><Marker shape="circle" color="#64748B" hollow size={8} /></span>
+      <span>속 빈 점 = 전환</span>
+    </span>
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      <span className="inline-flex w-3 justify-center"><Marker shape="circle" color="#64748B" alarm size={8} /></span>
+      <span>빨간 테두리 = 주의·경보</span>
+    </span>
+  </div>
+);
+
+interface Props {
+  results: AnalysisFileResult[];
+  getAlias: (key: string, def: string) => string;
+  selectedRunIdx: number | null | undefined;
+  hideRow: (idx: number) => boolean;
+  onRowClick: (e: React.MouseEvent, idx: number, isSelected: boolean) => void;
+  rowClassName: (idx: number, isSelected: boolean) => string;
+  rowStyle: (idx: number, isSelected: boolean) => React.CSSProperties | undefined;
+  /** No. · RCP Name 두 칸 (기존 표와 같은 모양) */
+  renderLeftCells: (r: AnalysisFileResult, idx: number, isSelected: boolean) => React.ReactNode;
+  noColStyle: React.CSSProperties;
+  rcpColStyle: React.CSSProperties;
+  thFixedClass: string;
+  thNoClass: string;
+  thRcpClass: string;
+  cellBorderClass: string;
+}
+
+const LANE_H = 30;
+
+export const HwTimelineView: React.FC<Props> = ({
+  results,
+  getAlias,
+  selectedRunIdx,
+  hideRow,
+  onRowClick,
+  rowClassName,
+  rowStyle,
+  renderLeftCells,
+  noColStyle,
+  rcpColStyle,
+  thFixedClass,
+  thNoClass,
+  thRcpClass,
+  cellBorderClass,
+}) => {
+  const lanes = React.useMemo(() => buildLanes(getAlias), [getAlias]);
+  const visIdx = results.map((_, i) => i).filter(i => !hideRow(i));
+
+  // 열(Step)별 공통 시간축 범위
+  const ranges = React.useMemo(() => {
+    const m: Record<string, { lo: number; hi: number; step: number; ticks: number[] }> = {};
+    lanes.forEach(l => {
+      let lo = 0;
+      let hi = 0;
+      visIdx.forEach(i => {
+        l.items.forEach(item => {
+          const row = rowOf(results[i], item.side);
+          if (hwStatusOf(row as never, item.field) === 'keep') return;
+          const v = valOf(row, item.field);
+          if (v === null) return;
+          lo = Math.min(lo, v);
+          hi = Math.max(hi, v);
+        });
+      });
+      if (hi - lo < 0.5) hi = lo + 0.5;
+      const step = niceStep(hi - lo);
+      lo = Math.floor(lo / step) * step;
+      hi = Math.ceil(hi / step) * step;
+      const ticks: number[] = [];
+      for (let t = lo; t <= hi + step / 2; t += step) ticks.push(Math.round(t * 1000) / 1000);
+      m[l.key] = { lo, hi, step, ticks };
+    });
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lanes, results, visIdx.join(',')]);
+
+  const totalW = lanes.reduce((s, l) => s + l.weight, 0);
+  const pct = (l: LaneDef, v: number) => {
+    const r = ranges[l.key];
+    return 4 + ((v - r.lo) / (r.hi - r.lo)) * 92; // 양끝 4% 여백
+  };
+  const startCount = lanes.filter(l => l.side === 'start').length;
+
+  return (
+    <table data-hw-timeline className="pd-grid w-full border-collapse font-sans text-[11px] table-fixed" style={{ tableLayout: 'fixed', minWidth: 1100 }}>
+      <colgroup>
+        <col style={noColStyle} />
+        <col style={rcpColStyle} />
+        {lanes.map((l, i) => (
+          <col key={l.key} style={{ width: `${(l.weight / totalW) * 100}%`, ...(i === startCount ? { borderLeft: '3px solid #475569' } : {}) }} />
+        ))}
+      </colgroup>
+      <thead className="sticky top-0 z-30 text-[11px] font-bold">
+        <tr className="border-b border-slate-400">
+          <th rowSpan={3} style={noColStyle} className={thNoClass}>No.</th>
+          <th rowSpan={3} style={rcpColStyle} className={thRcpClass}>RCP Name</th>
+          <th colSpan={startCount} className={thFixedClass}>
+            <span className="inline-block mr-1 px-1.5 rounded bg-[#475569] text-white text-[10px] tracking-wide">START ▸</span>
+            H/W Control Start 시점 <span className="text-[10px] text-[#475569] font-normal">(0 = Step 시작, sec)</span>
+          </th>
+          <th colSpan={lanes.length - startCount} className={thFixedClass} style={{ borderLeft: '3px solid #475569' }}>
+            <span className="inline-block mr-1 px-1.5 rounded bg-[#475569] text-white text-[10px] tracking-wide">END ▸</span>
+            H/W Control End 시점 <span className="text-[10px] text-[#475569] font-normal">(0 = RF Off, sec)</span>
+          </th>
+        </tr>
+        <tr className="border-b border-slate-400">
+          {lanes.map((l, i) => (
+            <th key={l.key} className={thFixedClass} style={i === startCount ? { borderLeft: '3px solid #475569' } : undefined}>
+              {l.title}
+            </th>
+          ))}
+        </tr>
+        <tr className="border-b border-slate-400">
+          {lanes.map((l, i) => {
+            const r = ranges[l.key];
+            return (
+              <th
+                key={l.key}
+                className="bg-[#F1F4F8] border border-slate-300 p-0 font-medium"
+                style={i === startCount ? { borderLeft: '3px solid #475569' } : undefined}
+              >
+                <div className="relative h-[16px] text-[9px] text-[#64748B] tabular-nums">
+                  {r.ticks.map((t, ti) => (
+                    <span
+                      key={t}
+                      className="absolute top-[2px] whitespace-nowrap"
+                      style={{
+                        left: `${pct(l, t)}%`,
+                        // 양끝 눈금 글자는 칸 안쪽으로 붙임 (옆 칸 침범 방지)
+                        transform: ti === 0 ? 'translateX(-2px)' : ti === r.ticks.length - 1 ? 'translateX(calc(-100% + 2px))' : 'translateX(-50%)',
+                        fontWeight: t === 0 ? 700 : 500,
+                        color: t === 0 ? '#0F172A' : undefined,
+                      }}
+                    >
+                      {t === 0 ? '0' : (t > 0 ? '+' : '') + (Number.isInteger(r.step) ? t.toFixed(0) : t.toFixed(1))}
+                    </span>
+                  ))}
+                </div>
+              </th>
+            );
+          })}
+        </tr>
+      </thead>
+      <tbody>
+        {visIdx.map(idx => {
+          const r = results[idx];
+          const isSelected = selectedRunIdx === idx;
+          return (
+            <tr
+              key={r.resultId || `${r.fileId}_${r.depoStep}_${idx}`}
+              data-hw-tl-row={idx}
+              onClick={e => onRowClick(e, idx, isSelected)}
+              style={rowStyle(idx, isSelected)}
+              className={`cursor-pointer ${rowClassName(idx, isSelected)}`}
+            >
+              {renderLeftCells(r, idx, isSelected)}
+              {lanes.map((l, li) => {
+                const rg = ranges[l.key];
+                const kept: string[] = [];
+                const pts: { item: ItemDef; v: number; hollow: boolean; alarm: boolean }[] = [];
+                l.items.forEach(item => {
+                  const row = rowOf(r, item.side);
+                  const st = hwStatusOf(row as never, item.field);
+                  if (st === 'keep') {
+                    kept.push(item.label);
+                    return;
+                  }
+                  const v = valOf(row, item.field);
+                  if (v === null) return;
+                  pts.push({ item, v, hollow: st === 'trans', alarm: !st && !!item.alarm?.(v) });
+                });
+                // 거의 같은 시점의 점들은 하나의 묶음으로 (줄 높이 안에 정리)
+                const sorted = [...pts].sort((a, b) => a.v - b.v);
+                const near = (rg.hi - rg.lo) * 0.04;
+                const groups: (typeof pts)[] = [];
+                sorted.forEach(p => {
+                  const g = groups[groups.length - 1];
+                  if (g && p.v - g[0].v <= near) g.push(p);
+                  else groups.push([p]);
+                });
+                const tip = [
+                  `${l.side === 'start' ? 'START' : 'END'} · ${l.title}`,
+                  ...[...pts].sort((a, b) => a.v - b.v).map(p => `${p.item.label}: ${p.hollow ? '전환 ' : ''}${fmt(p.v)}초${p.alarm ? ' ⚠' : ''}`),
+                  ...kept.map(k => `${k}: 유지`),
+                  ...(pts.length === 0 && kept.length === 0 ? ['값 없음'] : []),
+                ].join('\n');
+                return (
+                  <td
+                    key={l.key}
+                    className={`p-0 border ${cellBorderClass} align-middle`}
+                    style={li === startCount ? { borderLeft: '3px solid #475569' } : undefined}
+                    title={tip}
+                  >
+                    <div className="relative" style={{ height: LANE_H }}>
+                      {/* 눈금선 */}
+                      {rg.ticks.map(t => (
+                        <span
+                          key={t}
+                          className="absolute top-0 bottom-0"
+                          style={{
+                            left: `${pct(l, t)}%`,
+                            borderLeft: t === 0 ? '1.5px solid #94A3B8' : '1px dotted #CBD5E1',
+                          }}
+                        />
+                      ))}
+                      {/* 기준선 */}
+                      <span className="absolute left-[4%] right-[4%] top-1/2 border-t border-slate-200" />
+                      {pts.length === 0 && kept.length > 0 && (
+                        <span className="absolute inset-0 flex items-center justify-center text-[9px] text-slate-400 font-semibold">유지</span>
+                      )}
+                      {groups.map((g, gi) => {
+                        const mid = g.reduce((acc, p) => acc + p.v, 0) / g.length;
+                        if (g.length === 1) {
+                          const p = g[0];
+                          return (
+                            <span
+                              key={gi}
+                              data-hw-pt={p.item.field}
+                              className="absolute -translate-x-1/2 -translate-y-1/2 flex"
+                              style={{ left: `${pct(l, p.v)}%`, top: '50%', zIndex: p.alarm ? 3 : 2 }}
+                            >
+                              <Marker shape={p.item.shape} color={p.item.color} hollow={p.hollow} alarm={p.alarm} />
+                            </span>
+                          );
+                        }
+                        const rows = Math.min(g.length, 3);
+                        return (
+                          <span
+                            key={gi}
+                            data-hw-cluster={g.length}
+                            className="absolute -translate-x-1/2 -translate-y-1/2 grid gap-[2px] p-[2px] rounded-[4px] bg-white/90 border border-slate-300"
+                            style={{
+                              left: `${pct(l, mid)}%`,
+                              top: '50%',
+                              zIndex: g.some(p => p.alarm) ? 3 : 2,
+                              gridTemplateRows: `repeat(${rows}, 6px)`,
+                              gridAutoFlow: 'column',
+                              gridAutoColumns: '6px',
+                            }}
+                          >
+                            {g.map((p, i) => (
+                              <span key={i} data-hw-pt={p.item.field} className="flex items-center justify-center">
+                                <Marker shape={p.item.shape} color={p.item.color} hollow={p.hollow} alarm={p.alarm} size={6} />
+                              </span>
+                            ))}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </td>
+                );
+              })}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+};
