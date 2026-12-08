@@ -458,7 +458,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
 
       <div className="p-3 grid grid-cols-1 lg:grid-cols-[232px_minmax(0,1fr)] gap-3 items-start">
         {/* ===== 왼쪽: 설정 카드 (세로) ===== */}
-        <aside data-spc-side className="space-y-2 text-[11px] lg:sticky lg:top-[112px]">
+        <aside data-spc-side className="space-y-2 text-[11px]">
           {/* 1. 대상 Recipe */}
           <SideCard title="1. 대상 Recipe">
             <select
@@ -511,9 +511,9 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
             </div>
           </SideCard>
 
-          {/* 3. 항목 */}
+          {/* 3. Parameter 항목 */}
           <SideCard
-            title="3. 항목"
+            title="3. Parameter 항목"
             right={
               metricIds.length > 0 ? (
                 <button type="button" onClick={() => setMetricIds([])} className="text-[10px] font-semibold text-[#64748B] hover:text-[#DC2626] cursor-pointer">
@@ -524,7 +524,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
               )
             }
           >
-            <div className="flex flex-col gap-1" role="group" aria-label="SPC 항목">
+            <div className="flex flex-col gap-1" role="group" aria-label="SPC Parameter 항목">
               {SPC_METRICS.map(m => {
                 const on = metricIds.includes(m.id);
                 const ci = chipInfo[m.id];
@@ -576,7 +576,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
             <SideCard title="5. 요약">
               <div className="space-y-1 text-[#475569]">
                 <div>
-                  대상 <b className="text-[#0F172A]">{runs.length}</b> Run · 항목 <b className="text-[#0F172A]">{charts.length}</b>개
+                  대상 <b className="text-[#0F172A]">{runs.length}</b> Run · Parameter <b className="text-[#0F172A]">{charts.length}</b>개
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
                   <span>규칙에 걸린 점</span>
@@ -597,7 +597,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
             </div>
           ) : charts.length === 0 ? (
             <div className="col-span-full p-6 text-center text-[12px] text-[#64748B] bg-white border border-dashed border-slate-300 rounded-xl">
-              왼쪽 <b>3. 항목</b>에서 볼 항목을 골라 주세요.
+              왼쪽 <b>3. Parameter 항목</b>에서 볼 항목을 골라 주세요.
             </div>
           ) : (
             charts.map(c => (
