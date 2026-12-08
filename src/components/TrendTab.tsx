@@ -229,6 +229,70 @@ export function recipeUsedGasIds(file: ParsedLogFile): string[] {
     return false;
   });
 }
+/* ------------------------------------------------------------------ */
+/* 그래프 두 종류: Ⓐ Run 상세 분석(보라) · Ⓑ Run 간 비교(파랑) · 공통(회색)    */
+/* ------------------------------------------------------------------ */
+type GraphTone = 'common' | 'a' | 'b';
+const TONE: Record<GraphTone, { box: string; head: string; title: string; dot: string; mark: string }> = {
+  common: { box: 'border-slate-300', head: 'bg-[#F1F5F9] border-slate-300', title: 'text-[#334155]', dot: 'bg-[#64748B]', mark: '⚙' },
+  a: { box: 'border-[#C4B5FD]', head: 'bg-[#F5F3FF] border-[#C4B5FD]', title: 'text-[#5B21B6]', dot: 'bg-[#7C3AED]', mark: 'A' },
+  b: { box: 'border-[#93C5FD]', head: 'bg-[#EFF6FF] border-[#93C5FD]', title: 'text-[#1D4ED8]', dot: 'bg-[#2563EB]', mark: 'B' },
+};
+/** Ⓐ · Ⓑ 표시 동그라미 */
+export const ToneMark: React.FC<{ tone: GraphTone; size?: number }> = ({ tone, size = 18 }) => (
+  <span
+    className={`inline-flex shrink-0 rounded-full text-white font-bold items-center justify-center ${TONE[tone].dot}`}
+    style={{ width: size, height: size, fontSize: Math.round(size * 0.58) }}
+    aria-hidden="true"
+  >
+    {TONE[tone].mark}
+  </span>
+);
+/** 그래프 분석 매니저의 묶음 상자 (접기/펼치기) */
+const ManagerGroup: React.FC<{ tone: GraphTone; title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode }> = ({
+  tone,
+  title,
+  sub,
+  right,
+  children,
+}) => {
+  const [open, setOpen] = useStoredState<boolean>(`trend.group.${tone}`, true);
+  const t = TONE[tone];
+  return (
+    <div data-manager-group={tone} className={`rounded-xl border bg-white overflow-hidden ${t.box}`}>
+      <div className={`flex items-center gap-1.5 px-2 py-1.5 ${open ? 'border-b' : ''} ${t.head}`}>
+        <button
+          type="button"
+          data-group-toggle
+          onClick={() => setOpen(o => !o)}
+          aria-expanded={open}
+          className="flex items-center gap-1.5 min-w-0 cursor-pointer"
+          title={open ? '접기' : '펼치기'}
+        >
+          <ToneMark tone={tone} />
+          <span className={`text-[11.5px] font-bold whitespace-nowrap ${t.title}`}>{title}</span>
+          {open ? <ChevronUp className="w-3 h-3 text-[#94A3B8] shrink-0" /> : <ChevronDown className="w-3 h-3 text-[#94A3B8] shrink-0" />}
+        </button>
+        {right && <span className="ml-auto shrink-0">{right}</span>}
+      </div>
+      {sub && open && <div className="px-2 pt-1 text-[9.5px] text-[#64748B]">{sub}</div>}
+      {open && <div className="p-2 pt-1.5 space-y-2 [&>div:first-child]:border-t-0 [&>div:first-child]:pt-0">{children}</div>}
+    </div>
+  );
+};
+/** 그래프 영역의 구역 제목 띠 */
+const SectionBand: React.FC<{ tone: 'a' | 'b'; title: string; detail?: string; desc: string }> = ({ tone, title, detail, desc }) => {
+  const t = TONE[tone];
+  return (
+    <div data-graph-band={tone} className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-1.5 rounded-xl border-l-4 border ${t.box} ${t.head}`} style={{ borderLeftColor: tone === 'a' ? '#7C3AED' : '#2563EB' }}>
+      <ToneMark tone={tone} size={20} />
+      <span className={`text-[14px] font-bold ${t.title}`}>{title}</span>
+      {detail && <span className="px-2 py-0.5 rounded-md bg-white border border-slate-300 text-[11px] font-bold text-[#0F172A]">{detail}</span>}
+      <span className="text-[11.5px] text-[#475569]">{desc}</span>
+    </div>
+  );
+};
+
 /** 통합 그래프 기본 항목 (Depo 기본): T/V Pressure · RF Forward Power + Recipe 사용 Gas 전부 */
 const MULTI_DEFAULT_IDS = ['tvPressure', 'rfForwardAct'];
 /** Parameter 선택 기본 4종 */
@@ -607,10 +671,149 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
         }
       >
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-2.5 space-y-3 scrollbar-thin">
+        {/* ── ⚙ 공통 설정: 두 종류 그래프에 모두 적용 ── */}
+        <ManagerGroup tone="common" title="공통 설정" sub="A · B 그래프 모두 적용" right={
+            <button
+            onClick={() => {
+              setGlobalXFormat(null);
+              setResetAllKey(k => k + 1);
+            }}
+            className="flex items-center gap-1 px-1.5 py-0.5 text-[#0F172A] hover:bg-slate-200 bg-white border border-slate-300 rounded-lg transition-all cursor-pointer text-[10px] font-semibold"
+            title="모든 그래프 줌/이동 전체 초기화"
+          >
+            <RefreshCw className="w-3 h-3 text-[#475569]" />
+            <span>전체 초기화</span>
+          </button>
+          }>
+        {/* Section 2: 시간축 기준 설정 */}
+        <div className="space-y-1 pt-1 border-t border-slate-300">
+          <span className="text-[10.5px] font-bold text-[#334155] block">시간축 기준 설정</span>
+          <div className="grid grid-cols-1 gap-1 bg-[#E2E8F0] p-0.5 rounded-xl border border-slate-300">
+            <button
+              type="button"
+              onClick={() => setTimeAlignment('elapsed')}
+              className={`px-2 py-1 text-[10.5px] font-semibold rounded-lg text-left transition-all cursor-pointer ${
+                timeAlignment === 'elapsed'
+                  ? 'bg-white text-[#2563EB] font-bold shadow-2xs'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              경과 시간 (0.0s = 파일 시작)
+            </button>
+            <button
+              type="button"
+              onClick={() => setTimeAlignment('rfOn')}
+              className={`px-2 py-1 text-[10.5px] font-semibold rounded-lg text-left transition-all cursor-pointer ${
+                timeAlignment === 'rfOn'
+                  ? 'bg-white text-[#2563EB] font-bold shadow-2xs'
+                  : 'text-[#475569] hover:text-[#0F172A]'
+              }`}
+            >
+              RF On 정렬 (0.0s = Depo)
+            </button>
+          </div>
+        </div>
+
+        {/* Section 3: 타임라인 표시 */}
+        <div className="space-y-1 pt-1 border-t border-slate-300">
+          <div className="flex items-center justify-between text-[10.5px]">
+            <label htmlFor="step-timeline-toggle" className="font-bold text-[#334155] cursor-pointer select-none">
+              타임라인 표시
+            </label>
+            <span className="flex items-center gap-1.5">
+              {showStepTimeline && alignedSteps.length > 0 && (
+                <span
+                  className="text-[9.5px] font-bold text-[#2563EB] tabular-nums"
+                  title="기준 Run의 Step 수"
+                >
+                  {alignedSteps.length} Step
+                </span>
+              )}
+              <input
+                id="step-timeline-toggle"
+                type="checkbox"
+                checked={showStepTimeline}
+                onChange={e => setShowStepTimeline(e.target.checked)}
+                className="w-3.5 h-3.5 rounded border-slate-400 text-[#2563EB] focus:ring-0 cursor-pointer"
+              />
+            </span>
+          </div>
+
+          {showStepTimeline && files.length > 1 && (
+            <select
+              aria-label="Step 기준 Run"
+              title="Step 기준 Run: 이 Run의 Step 구간으로 위쪽 Step 띠와 구분선을 그립니다"
+              value={refFile?.id || stepRefFileId}
+              onChange={e => {
+                const nextId = e.target.value;
+                setStepRefFileId(nextId);
+              }}
+              className="w-full bg-white border border-slate-300 text-[#0F172A] text-[10px] rounded-lg px-1.5 py-1 font-medium focus:outline-none focus:border-[#2563EB]"
+            >
+              {files.map((f, idx) => {
+                const isVis = visibleFileIds[f.id] !== false;
+                const rcpName = results.find(r => r.fileId === f.id)?.rcpName || f.meta.recipeName || f.fileName;
+                return (
+                  <option key={f.id} value={f.id}>
+                    기준 #{idx + 1} {rcpName} {!isVis ? '(숨김)' : ''}
+                  </option>
+                );
+              })}
+            </select>
+          )}
+        </div>
+
+        {/* Section 5: 구간 통계 (구간 선택 모드 · 현재 구간) */}
+        <div className="space-y-1 pt-1 border-t border-slate-300">
+          <div className="flex items-center justify-between text-[10.5px]">
+            <label htmlFor="range-select-toggle" className="font-bold text-[#334155] cursor-pointer select-none">
+              구간 통계
+            </label>
+            <label className="flex items-center gap-1 cursor-pointer select-none" title="켜면 그래프를 드래그해 구간을 고릅니다 (꺼져 있어도 Shift+드래그)">
+              <span className={`text-[10px] font-semibold ${rangeSelectMode ? 'text-[#B45309]' : 'text-[#64748B]'}`}>구간 선택</span>
+              <span className="relative inline-flex">
+                <input
+                  id="range-select-toggle"
+                  type="checkbox"
+                  role="switch"
+                  checked={rangeSelectMode}
+                  onChange={e => setRangeSelectMode(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <span className="w-7 h-4 rounded-full bg-slate-300 peer-checked:bg-[#F59E0B] transition-colors" />
+                <span className="absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white shadow-2xs transition-transform peer-checked:translate-x-3" />
+              </span>
+            </label>
+          </div>
+          {statRange ? (
+            <div className="flex items-center justify-between gap-1 px-2 py-1 rounded-lg border border-[#FCD34D] bg-[#FFFBEB] text-[10.5px]" data-range-summary>
+              <span className="min-w-0">
+                <span className="font-bold text-[#0F172A] tabular-nums">
+                  {statRange[0].toFixed(1)} ~ {statRange[1].toFixed(1)} s
+                </span>
+                <span className="ml-1 text-[#B45309] tabular-nums">({(statRange[1] - statRange[0]).toFixed(1)} s)</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setStatRange(null)}
+                className="shrink-0 flex items-center gap-0.5 px-1 py-[1px] rounded border border-slate-300 bg-white text-[10px] font-semibold text-[#475569] hover:text-[#DC2626] hover:border-[#FCA5A5] cursor-pointer"
+                title="구간 해제 (모든 그래프)"
+              >
+                <X className="w-3 h-3" />
+                해제
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        </ManagerGroup>
+
+        {/* ── Ⓐ Run 상세 분석: 한 Run의 여러 Parameter (통합 그래프) ── */}
+        <ManagerGroup tone="a" title="Run 상세 분석" sub="한 Run의 여러 Parameter">
         {/* Section 1: 통합 그래프 (Run 1개의 여러 Parameter를 한 그래프에, 좌·우 2축) */}
         <div className="space-y-1.5" data-multi-manager>
           <div className="flex items-center justify-between text-[10.5px]">
-            <span className="font-bold text-[#334155]">1. 통합 그래프</span>
+            <span className="font-bold text-[#334155]">통합 그래프 표시</span>
             <button
               type="button"
               role="switch"
@@ -724,130 +927,15 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
           )}
         </div>
 
-        {/* Section 2: 그래프 배치 (한 행에 1·2·3개) */}
-        <div className="space-y-1 pt-1 border-t border-slate-300">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10.5px] font-bold text-[#334155] whitespace-nowrap">2. 그래프 배치</span>
-            {/* 전체 초기화 버튼 (모든 그래프 줌/이동) */}
-            <button
-            onClick={() => {
-              setGlobalXFormat(null);
-              setResetAllKey(k => k + 1);
-            }}
-            className="flex items-center gap-1 px-1.5 py-0.5 text-[#0F172A] hover:bg-slate-200 bg-white border border-slate-300 rounded-lg transition-all cursor-pointer text-[10px] font-semibold"
-            title="모든 그래프 줌/이동 전체 초기화"
-          >
-            <RefreshCw className="w-3 h-3 text-[#475569]" />
-            <span>전체 초기화</span>
-          </button>
-          </div>
-          <div className="grid grid-cols-3 gap-1 bg-[#E2E8F0] p-0.5 rounded-xl border border-slate-300" role="radiogroup" aria-label="그래프 배치">
-            {([1, 2, 3] as const).map(n => (
-              <button
-                key={n}
-                type="button"
-                role="radio"
-                aria-checked={chartCols === n}
-                onClick={() => setChartCols(n)}
-                title={n === 1 ? '한 행에 그래프 1개 (가장 크게)' : `한 행에 그래프 ${n}개`}
-                className={`flex items-center justify-center gap-1 px-1 py-1 text-[10.5px] font-semibold rounded-lg transition-all cursor-pointer ${
-                  chartCols === n ? 'bg-white text-[#2563EB] font-bold shadow-2xs' : 'text-[#475569] hover:text-[#0F172A]'
-                }`}
-              >
-                <span className="flex gap-[2px]" aria-hidden="true">
-                  {Array.from({ length: n }).map((_, i) => (
-                    <span key={i} className={`h-2.5 rounded-[2px] ${chartCols === n ? 'bg-[#2563EB]' : 'bg-[#94A3B8]'}`} style={{ width: n === 1 ? 12 : n === 2 ? 6 : 4 }} />
-                  ))}
-                </span>
-                {n}열
-              </button>
-            ))}
-          </div>
-        </div>
+        </ManagerGroup>
 
-        {/* Section 2: 시간축 기준 설정 */}
-        <div className="space-y-1 pt-1 border-t border-slate-300">
-          <span className="text-[10.5px] font-bold text-[#334155] block">3. 시간축 기준 설정</span>
-          <div className="grid grid-cols-1 gap-1 bg-[#E2E8F0] p-0.5 rounded-xl border border-slate-300">
-            <button
-              type="button"
-              onClick={() => setTimeAlignment('elapsed')}
-              className={`px-2 py-1 text-[10.5px] font-semibold rounded-lg text-left transition-all cursor-pointer ${
-                timeAlignment === 'elapsed'
-                  ? 'bg-white text-[#2563EB] font-bold shadow-2xs'
-                  : 'text-[#475569] hover:text-[#0F172A]'
-              }`}
-            >
-              경과 시간 (0.0s = 파일 시작)
-            </button>
-            <button
-              type="button"
-              onClick={() => setTimeAlignment('rfOn')}
-              className={`px-2 py-1 text-[10.5px] font-semibold rounded-lg text-left transition-all cursor-pointer ${
-                timeAlignment === 'rfOn'
-                  ? 'bg-white text-[#2563EB] font-bold shadow-2xs'
-                  : 'text-[#475569] hover:text-[#0F172A]'
-              }`}
-            >
-              RF On 정렬 (0.0s = Depo)
-            </button>
-          </div>
-        </div>
-
-        {/* Section 3: 타임라인 표시 */}
-        <div className="space-y-1 pt-1 border-t border-slate-300">
-          <div className="flex items-center justify-between text-[10.5px]">
-            <label htmlFor="step-timeline-toggle" className="font-bold text-[#334155] cursor-pointer select-none">
-              4. 타임라인 표시
-            </label>
-            <span className="flex items-center gap-1.5">
-              {showStepTimeline && alignedSteps.length > 0 && (
-                <span
-                  className="text-[9.5px] font-bold text-[#2563EB] tabular-nums"
-                  title="기준 Run의 Step 수"
-                >
-                  {alignedSteps.length} Step
-                </span>
-              )}
-              <input
-                id="step-timeline-toggle"
-                type="checkbox"
-                checked={showStepTimeline}
-                onChange={e => setShowStepTimeline(e.target.checked)}
-                className="w-3.5 h-3.5 rounded border-slate-400 text-[#2563EB] focus:ring-0 cursor-pointer"
-              />
-            </span>
-          </div>
-
-          {showStepTimeline && files.length > 1 && (
-            <select
-              aria-label="Step 기준 Run"
-              title="Step 기준 Run: 이 Run의 Step 구간으로 위쪽 Step 띠와 구분선을 그립니다"
-              value={refFile?.id || stepRefFileId}
-              onChange={e => {
-                const nextId = e.target.value;
-                setStepRefFileId(nextId);
-              }}
-              className="w-full bg-white border border-slate-300 text-[#0F172A] text-[10px] rounded-lg px-1.5 py-1 font-medium focus:outline-none focus:border-[#2563EB]"
-            >
-              {files.map((f, idx) => {
-                const isVis = visibleFileIds[f.id] !== false;
-                const rcpName = results.find(r => r.fileId === f.id)?.rcpName || f.meta.recipeName || f.fileName;
-                return (
-                  <option key={f.id} value={f.id}>
-                    기준 #{idx + 1} {rcpName} {!isVis ? '(숨김)' : ''}
-                  </option>
-                );
-              })}
-            </select>
-          )}
-        </div>
-
+        {/* ── Ⓑ Run 간 비교: Parameter별 여러 Run (개별 그래프) ── */}
+        <ManagerGroup tone="b" title="Run 간 비교" sub="Parameter별 여러 Run">
         {/* Section 4: Recipe 선택 */}
         <div className="space-y-1 pt-1 border-t border-slate-300">
           <div className="flex items-center justify-between text-[10.5px]">
             <span className="font-bold text-[#334155]">
-              5. Recipe 선택 ({selectedRecipeIds.length > 0 ? `선택 ${selectedRecipeIds.length}` : '전체'}/{files.length})
+              Recipe 선택 ({selectedRecipeIds.length > 0 ? `선택 ${selectedRecipeIds.length}` : '전체'}/{files.length})
             </span>
             {selectedRecipeIds.length > 0 && (
               <button
@@ -908,54 +996,11 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
           </div>
         </div>
 
-        {/* Section 5: 구간 통계 (구간 선택 모드 · 현재 구간) */}
-        <div className="space-y-1 pt-1 border-t border-slate-300">
-          <div className="flex items-center justify-between text-[10.5px]">
-            <label htmlFor="range-select-toggle" className="font-bold text-[#334155] cursor-pointer select-none">
-              6. 구간 통계
-            </label>
-            <label className="flex items-center gap-1 cursor-pointer select-none" title="켜면 그래프를 드래그해 구간을 고릅니다 (꺼져 있어도 Shift+드래그)">
-              <span className={`text-[10px] font-semibold ${rangeSelectMode ? 'text-[#B45309]' : 'text-[#64748B]'}`}>구간 선택</span>
-              <span className="relative inline-flex">
-                <input
-                  id="range-select-toggle"
-                  type="checkbox"
-                  role="switch"
-                  checked={rangeSelectMode}
-                  onChange={e => setRangeSelectMode(e.target.checked)}
-                  className="peer sr-only"
-                />
-                <span className="w-7 h-4 rounded-full bg-slate-300 peer-checked:bg-[#F59E0B] transition-colors" />
-                <span className="absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white shadow-2xs transition-transform peer-checked:translate-x-3" />
-              </span>
-            </label>
-          </div>
-          {statRange ? (
-            <div className="flex items-center justify-between gap-1 px-2 py-1 rounded-lg border border-[#FCD34D] bg-[#FFFBEB] text-[10.5px]" data-range-summary>
-              <span className="min-w-0">
-                <span className="font-bold text-[#0F172A] tabular-nums">
-                  {statRange[0].toFixed(1)} ~ {statRange[1].toFixed(1)} s
-                </span>
-                <span className="ml-1 text-[#B45309] tabular-nums">({(statRange[1] - statRange[0]).toFixed(1)} s)</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setStatRange(null)}
-                className="shrink-0 flex items-center gap-0.5 px-1 py-[1px] rounded border border-slate-300 bg-white text-[10px] font-semibold text-[#475569] hover:text-[#DC2626] hover:border-[#FCA5A5] cursor-pointer"
-                title="구간 해제 (모든 그래프)"
-              >
-                <X className="w-3 h-3" />
-                해제
-              </button>
-            </div>
-          ) : null}
-        </div>
-
         {/* Section 7: Parameter 선택 */}
         <div className="space-y-1 pt-1 border-t border-slate-300">
           <div className="flex items-center justify-between text-[10.5px]">
             <span className="font-bold text-[#334155]">
-              7. Parameter 선택 ({selectedMetrics.length})
+              Parameter 선택 ({selectedMetrics.length})
             </span>
             <div className="flex items-center gap-1 text-[9.5px]">
               <button
@@ -1022,12 +1067,45 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
             })}
           </div>
         </div>
+        {/* Section 2: 그래프 배치 (한 행에 1·2·3개) */}
+        <div className="space-y-1 pt-1 border-t border-slate-300">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10.5px] font-bold text-[#334155] whitespace-nowrap">그래프 배치</span>
+          </div>
+          <div className="grid grid-cols-3 gap-1 bg-[#E2E8F0] p-0.5 rounded-xl border border-slate-300" role="radiogroup" aria-label="그래프 배치">
+            {([1, 2, 3] as const).map(n => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={chartCols === n}
+                onClick={() => setChartCols(n)}
+                title={n === 1 ? '한 행에 그래프 1개 (가장 크게)' : `한 행에 그래프 ${n}개`}
+                className={`flex items-center justify-center gap-1 px-1 py-1 text-[10.5px] font-semibold rounded-lg transition-all cursor-pointer ${
+                  chartCols === n ? 'bg-white text-[#2563EB] font-bold shadow-2xs' : 'text-[#475569] hover:text-[#0F172A]'
+                }`}
+              >
+                <span className="flex gap-[2px]" aria-hidden="true">
+                  {Array.from({ length: n }).map((_, i) => (
+                    <span key={i} className={`h-2.5 rounded-[2px] ${chartCols === n ? 'bg-[#2563EB]' : 'bg-[#94A3B8]'}`} style={{ width: n === 1 ? 12 : n === 2 ? 6 : 4 }} />
+                  ))}
+                </span>
+                {n}열
+              </button>
+            ))}
+          </div>
+        </div>
+
+        </ManagerGroup>
       </div>
       </ManagerPortal>
 
       {/* 2. Right Chart Area (그래프 배치: 한 행에 1·2·3개) */}
       <div className="flex-1 min-w-0 space-y-3.5">
-        {/* 통합 그래프 (개별 그래프 위, 화면 폭 전체) */}
+        {/* Ⓐ Run 상세 분석: 통합 그래프 (개별 그래프 위, 화면 폭 전체) */}
+        {multiOn && multiData && multiData.series.length > 0 && (
+          <SectionBand tone="a" title="Run 상세 분석" detail={multiData.label} desc="한 Run의 Gas · 압력 · Power를 한 그래프에서 시점 비교" />
+        )}
         {multiOn && multiData && multiData.series.length > 0 && (
           <MultiParamChart
             runLabel={multiData.label}
@@ -1039,6 +1117,13 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
             timeLabel="Time (sec)"
           />
         )}
+        {/* Ⓑ Run 간 비교: Parameter별 개별 그래프 */}
+        <SectionBand
+          tone="b"
+          title="Run 간 비교"
+          detail={`Parameter ${selectedMetrics.length}개 · Run ${visibleFiles.length}개`}
+          desc="Parameter별로 여러 Run을 겹쳐 차이 · 재현성 비교"
+        />
         {selectedMetrics.length === 0 ? (
           <div className="p-12 text-center text-[#64748B] bg-white border border-[#CBD5E1] rounded-2xl shadow-xs">
             선택된 파라미터가 없습니다. 좌측 제어 설정에서 그래프를 확인할 파라미터를 선택하세요.
@@ -2869,6 +2954,7 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
       {/* 1. Card Header */}
       <div className="px-3 py-2 bg-[#E2E8F0] border-b border-slate-300 flex items-center justify-between gap-1">
         <div className="flex items-center gap-1.5 min-w-0">
+          <span title="Ⓑ Run 간 비교 그래프" data-tone-mark="b" className="inline-flex"><ToneMark tone="b" size={16} /></span>
           <span
             className="text-[9.5px] font-bold px-1.5 py-0.2 rounded border shrink-0"
             style={{

@@ -408,6 +408,7 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
           className="flex items-center gap-1.5 text-[13px] font-bold text-[#0F172A] whitespace-nowrap cursor-pointer hover:text-[#6D28D9]"
         >
           {collapsed ? <ChevronRight className="w-4 h-4 text-[#7C3AED]" /> : <ChevronDown className="w-4 h-4 text-[#7C3AED]" />}
+          <span data-tone-mark="a" title="Ⓐ Run 상세 분석 그래프" className="inline-flex w-4 h-4 rounded-full bg-[#7C3AED] text-white text-[9.5px] font-bold items-center justify-center">A</span>
           <Layers className="w-4 h-4 text-[#7C3AED]" />
           통합 그래프
           <span className="px-1.5 py-[1px] rounded border border-[#C4B5FD] bg-white text-[10px] font-semibold text-[#6D28D9]">{collapsed ? '펼치기' : '접기'}</span>
