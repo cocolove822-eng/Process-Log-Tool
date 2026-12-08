@@ -890,8 +890,13 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
                   <th colSpan={5} className={TINT_RF_TH1}>
                     RF Power (W)
                   </th>
-                  <th colSpan={Math.max(2, activeHeaterZones.length * 2)} className={TINT_HEAT_TH1}>
-                    Susceptor Zone 온도 (℃)
+                  <th
+                    colSpan={Math.max(2, activeHeaterZones.length * 2)}
+                    className={`${TINT_HEAT_TH1} overflow-hidden`}
+                    title="Susceptor Zone 온도 (℃)"
+                  >
+                    {/* Zone이 1개면 칸이 좁아 짧은 이름으로 (넘침 방지) */}
+                    {activeHeaterZones.length >= 2 ? 'Susceptor Zone 온도 (℃)' : 'Susceptor (℃)'}
                   </th>
                 </tr>
 
