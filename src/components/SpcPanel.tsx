@@ -225,7 +225,7 @@ const SpcChartView: React.FC<{
             width={plotW}
             height={Math.max(0, Math.min(padT + plotH, yOf(lcl)) - Math.max(padT, yOf(ucl)))}
             fill="#A7F3D0"
-            opacity={0.5}
+            opacity={0.3}
           />
         )}
         {/* 연속 규칙 구간: 위쪽 얇은 띠 */}
@@ -252,7 +252,7 @@ const SpcChartView: React.FC<{
           <>
             <line x1={padL} x2={padL + plotW} y1={yOf(ucl)} y2={yOf(ucl)} stroke="#EF4444" strokeWidth={1} strokeDasharray="6 4" />
             <line x1={padL} x2={padL + plotW} y1={yOf(lcl)} y2={yOf(lcl)} stroke="#EF4444" strokeWidth={1} strokeDasharray="6 4" />
-            <line x1={padL} x2={padL + plotW} y1={yOf(cl)} y2={yOf(cl)} stroke="#10B981" strokeWidth={1.3} />
+            <line x1={padL} x2={padL + plotW} y1={yOf(cl)} y2={yOf(cl)} stroke="#059669" strokeWidth={1.5} />
             {limitLabels.map(l => (
               <React.Fragment key={l.text}>{lineLabel(l.y, l.text, l.color)}</React.Fragment>
             ))}
@@ -260,7 +260,7 @@ const SpcChartView: React.FC<{
         )}
 
         {/* 값 선 */}
-        {pathParts.length > 0 && <path d={pathParts.join(' ')} fill="none" stroke="#94A3B8" strokeWidth={1.4} strokeLinejoin="round" />}
+        {pathParts.length > 0 && <path d={pathParts.join(' ')} fill="none" stroke="#64748B" strokeWidth={1.6} strokeLinejoin="round" />}
 
         {/* 가로 이름 */}
         {points.map(p =>
@@ -358,7 +358,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
   const [groupKey, setGroupKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   // 그래프 배치: 한 행에 1·2·3개 (탭을 다녀와도 유지)
-  const [cols, setCols] = useStoredState<1 | 2 | 3>('spc.cols', 1);
+  const [cols, setCols] = useStoredState<1 | 2 | 3>('spc.cols3', 3);
   // 드롭다운으로 추가한 Parameter (목록에 함께 표시)
   const [addedIds, setAddedIds] = useStoredState<string[]>('spc.added', []);
   const listMetrics = useMemo(() => [...SPC_METRICS, ...SPC_EXTRA_METRICS.filter(m => addedIds.includes(m.id))], [addedIds]);
@@ -705,7 +705,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                     </div>
 
                     {/* 오른쪽 범례: 관리선 표 + 판정 목록 */}
-                    <div data-spc-legend className={`shrink-0 flex flex-col gap-1.5 text-[10px] ${cols === 3 ? '' : 'sm:w-[128px]'}`}>
+                    <div data-spc-legend className={`shrink-0 flex flex-col gap-1.5 text-[10px] ${cols === 3 ? '' : 'sm:w-[156px]'}`}>
                       {c.cl !== null && (() => {
                         const lims = [
                           { key: 'UCL', name: '상한', v: c.ucl, mean: '평균+3σ', tip: '관리 상한 = 평균 + 3σ · 넘으면 이상', color: '#EF4444', dash: true },
@@ -722,12 +722,15 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                           <div data-spc-limits className="grid grid-cols-3 rounded-md border border-slate-200 overflow-hidden divide-x divide-slate-200">
                             {lims.map(l => (
                               <div key={l.key} data-spc-limit={l.key} title={l.tip} className="px-1.5 py-[3px] min-w-0">
-                                <div className="flex items-center gap-1 leading-tight">
+                                <div className="flex items-center justify-center gap-1 leading-tight">
                                   {swatch(l)}
                                   <b style={{ color: l.color }}>{l.key}</b>
-                                  <span className="ml-auto font-bold text-[#0F172A] tabular-nums">{fmtSpc(l.v, limDigits(c.metric.digits))}</span>
                                 </div>
-                                <div className="text-[9px] text-[#94A3B8] leading-tight truncate">{l.mean}</div>
+                                <div className="text-center font-bold text-[#0F172A] tabular-nums leading-tight whitespace-nowrap">
+                                  {fmtSpc(l.v, limDigits(c.metric.digits))}
+                                  <span className="ml-0.5 text-[9px] font-semibold text-[#64748B]">({c.metric.unit})</span>
+                                </div>
+                                <div className="text-center text-[9px] text-[#94A3B8] leading-tight truncate">{l.mean}</div>
                               </div>
                             ))}
                           </div>
@@ -736,23 +739,24 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                           <table data-spc-limits className="w-full border-collapse rounded-md overflow-hidden">
                             <thead>
                               <tr className="bg-[#D5DCE5] text-[#475569] text-[9.5px]">
-                                <th className="text-left font-bold px-1 py-[2px]">관리선</th>
-                                <th className="text-right font-bold px-1 py-[2px]">[{c.metric.unit}]</th>
+                                <th className="text-center font-bold px-1 py-[2px]">관리선</th>
+                                <th className="text-center font-bold px-1 py-[2px]">값</th>
                               </tr>
                             </thead>
                             <tbody>
                               {lims.map(l => (
                                 <tr key={l.key} data-spc-limit={l.key} title={l.tip} className="border-b border-slate-200 last:border-b-0">
                                   <td className="px-1 py-[2px] align-top">
-                                    <div className="flex items-center gap-1 whitespace-nowrap leading-tight">
+                                    <div className="flex items-center justify-center gap-1 whitespace-nowrap leading-tight">
                                       {swatch(l)}
                                       <b style={{ color: l.color }}>{l.key}</b>
                                       <span className="text-[#334155] font-semibold">{l.name}</span>
                                     </div>
-                                    <div className="text-[9px] text-[#94A3B8] leading-tight pl-[14px] whitespace-nowrap">{l.mean}</div>
+                                    <div className="text-center text-[9px] text-[#94A3B8] leading-tight whitespace-nowrap">{l.mean}</div>
                                   </td>
-                                  <td className="px-1 py-[2px] align-top text-right font-bold text-[#0F172A] tabular-nums whitespace-nowrap">
+                                  <td className="px-1 py-[2px] align-middle text-center font-bold text-[#0F172A] tabular-nums whitespace-nowrap">
                                     {fmtSpc(l.v, limDigits(c.metric.digits))}
+                                    <span className="ml-0.5 text-[9px] font-semibold text-[#64748B]">({c.metric.unit})</span>
                                   </td>
                                 </tr>
                               ))}
