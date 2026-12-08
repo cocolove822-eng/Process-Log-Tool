@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CopyImageButton } from './CopyImageButton';
 import { ExcelSaveButton } from './ExcelSaveButton';
 import { axisFormat, niceAxis, XChartSpec } from '../utils/excelChart';
-import { Check, ChevronDown, ChevronRight, Copy, RefreshCw, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Copy, RefreshCw, Ruler, X } from 'lucide-react';
 import { useStoredState } from '../utils/trendStore';
 import { copyTableToClipboard } from '../utils/exportUtils';
 
@@ -38,6 +38,8 @@ interface Props {
   showSteps: boolean;
   stepColors: { bg: string; border: string; text: string }[];
   timeLabel: string;
+  /** 매니저 '구간 선택' 켬: 그냥 드래그 = 구간 선택 (꺼져 있으면 Shift+드래그) */
+  selectMode?: boolean;
 }
 
 const H = 360;
@@ -91,7 +93,7 @@ const axisRange = (list: MultiSeries[]): { lo: number; hi: number; step: number 
   return { lo: Math.floor(lo / step) * step, hi: Math.ceil((hi * 1.04) / step) * step, step };
 };
 
-export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps, showSteps, stepColors, timeLabel }) => {
+export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps, showSteps, stepColors, timeLabel, selectMode = false }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(900);
@@ -163,8 +165,20 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
       const a = Math.max(PAD_L, xOf(Math.min(shade[0], shade[1])));
       const b = Math.min(PAD_L + plotW, xOf(Math.max(shade[0], shade[1])));
       if (b > a) {
-        g.fillStyle = 'rgba(124,58,237,0.10)';
+        // Run 간 비교(B) 그래프와 같은 노란 구간 + 양 끝 주황 선
+        g.fillStyle = draft ? 'rgba(245, 158, 11, 0.16)' : 'rgba(245, 158, 11, 0.12)';
         g.fillRect(a, PAD_T, b - a, plotH);
+        g.save();
+        g.strokeStyle = '#D97706';
+        g.lineWidth = 1.2;
+        g.setLineDash([]);
+        [a, b].forEach(x => {
+          g.beginPath();
+          g.moveTo(Math.round(x) + 0.5, PAD_T);
+          g.lineTo(Math.round(x) + 0.5, PAD_T + plotH);
+          g.stroke();
+        });
+        g.restore();
       }
     }
     // Step 경계 점선
@@ -274,6 +288,28 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
       });
     }
     g.restore();
+    // 구간 길이 이름표 (띠 위쪽, B 그래프와 같은 모양)
+    if (shade) {
+      const a = Math.max(x0, Math.min(shade[0], shade[1]));
+      const b = Math.min(x1, Math.max(shade[0], shade[1]));
+      if (b > a) {
+        const label = `구간 ${Math.abs(shade[1] - shade[0]).toFixed(1)}s`;
+        g.save();
+        g.font = 'bold 10px Inter, "Inter Embedded", sans-serif';
+        const lw = g.measureText(label).width;
+        const cx = Math.max(PAD_L + lw / 2 + 4, Math.min(PAD_L + plotW - lw / 2 - 4, (xOf(a) + xOf(b)) / 2));
+        g.fillStyle = 'rgba(255, 251, 235, 0.95)';
+        g.fillRect(Math.round(cx - lw / 2 - 4), PAD_T + 2, Math.round(lw + 8), 14);
+        g.strokeStyle = '#D97706';
+        g.lineWidth = 1;
+        g.strokeRect(Math.round(cx - lw / 2 - 4) + 0.5, PAD_T + 2.5, Math.round(lw + 8), 14);
+        g.fillStyle = '#92400E';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(label, Math.round(cx), PAD_T + 9.5);
+        g.restore();
+      }
+    }
   }, [series, width, x0, x1, hoverT, axL, axR, steps, showSteps, range, draft, timeLabel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 마우스: 휠 = 확대, 드래그 = 이동, Shift+드래그 = 구간
@@ -306,7 +342,7 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
   const onDown = (e: React.MouseEvent) => {
     const px = pxOf(e);
     if (px < PAD_L || px > PAD_L + plotW) return;
-    dragRef.current = { mode: e.shiftKey ? 'range' : 'pan', x0: px, t0: tOf(px), view: [x0, x1] };
+    dragRef.current = { mode: e.shiftKey || selectMode ? 'range' : 'pan', x0: px, t0: tOf(px), view: [x0, x1] };
   };
   const onMove = (e: React.MouseEvent) => {
     const px = pxOf(e);
@@ -503,12 +539,14 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
       </div>
       {/* 구간 통계 */}
       {stats && range && (
-        <div data-multi-stats className="mx-2 mb-2 border border-[#C4B5FD] rounded-lg overflow-hidden">
-          <div className="px-2 py-1 bg-[#F5F3FF] flex items-center gap-2 text-[11px]">
-            <b className="text-[#5B21B6]">구간 통계</b>
-            <span className="tabular-nums text-[#334155] font-semibold">
-              {range[0].toFixed(1)} ~ {range[1].toFixed(1)} s ({(range[1] - range[0]).toFixed(1)} s)
+        <div data-multi-stats className="mx-2 mb-2 border border-[#FDE68A] rounded-lg overflow-hidden">
+          <div className="px-2 py-1 bg-[#FFFBEB] border-b border-[#FDE68A] flex items-center gap-2 text-[11px]">
+            <Ruler className="w-3 h-3 text-[#D97706] shrink-0" />
+            <b className="text-[#92400E]">구간 통계</b>
+            <span className="tabular-nums text-[#0F172A] font-semibold">
+              {range[0].toFixed(1)} ~ {range[1].toFixed(1)} s
             </span>
+            <span className="tabular-nums text-[#B45309]">({(range[1] - range[0]).toFixed(1)} s)</span>
             <button type="button" onClick={copyStats} className="ml-auto flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-[10.5px] font-semibold cursor-pointer">
               {copied ? <Check className="w-3 h-3 text-[#059669]" /> : <Copy className="w-3 h-3 text-[#64748B]" />}
               {copied ? '복사 완료' : '복사'}

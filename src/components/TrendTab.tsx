@@ -714,6 +714,49 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
           </div>
         </div>
 
+        {/* Section 5: 구간 통계 (구간 선택 모드 · 현재 구간) */}
+        <div className="space-y-1 pt-1 border-t border-slate-300">
+          <div className="flex items-center justify-between text-[10.5px]">
+            <label htmlFor="range-select-toggle" className="font-bold text-[#334155] cursor-pointer select-none">
+              구간 통계
+            </label>
+            <label className="flex items-center gap-1 cursor-pointer select-none" title="켜면 그래프를 드래그해 구간을 고릅니다 (꺼져 있어도 Shift+드래그)">
+              <span className={`text-[10px] font-semibold ${rangeSelectMode ? 'text-[#B45309]' : 'text-[#64748B]'}`}>구간 선택</span>
+              <span className="relative inline-flex">
+                <input
+                  id="range-select-toggle"
+                  type="checkbox"
+                  role="switch"
+                  checked={rangeSelectMode}
+                  onChange={e => setRangeSelectMode(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <span className="w-7 h-4 rounded-full bg-slate-300 peer-checked:bg-[#F59E0B] transition-colors" />
+                <span className="absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white shadow-2xs transition-transform peer-checked:translate-x-3" />
+              </span>
+            </label>
+          </div>
+          {statRange ? (
+            <div className="flex items-center justify-between gap-1 px-2 py-1 rounded-lg border border-[#FCD34D] bg-[#FFFBEB] text-[10.5px]" data-range-summary>
+              <span className="min-w-0">
+                <span className="font-bold text-[#0F172A] tabular-nums">
+                  {statRange[0].toFixed(1)} ~ {statRange[1].toFixed(1)} s
+                </span>
+                <span className="ml-1 text-[#B45309] tabular-nums">({(statRange[1] - statRange[0]).toFixed(1)} s)</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setStatRange(null)}
+                className="shrink-0 flex items-center gap-0.5 px-1 py-[1px] rounded border border-slate-300 bg-white text-[10px] font-semibold text-[#475569] hover:text-[#DC2626] hover:border-[#FCA5A5] cursor-pointer"
+                title="구간 해제 (모든 그래프)"
+              >
+                <X className="w-3 h-3" />
+                해제
+              </button>
+            </div>
+          ) : null}
+        </div>
+
         </ManagerGroup>
 
         {/* ── Ⓐ Run 상세 분석: 한 Run의 여러 Parameter (통합 그래프) ── */}
@@ -917,49 +960,6 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
           )}
         </div>
 
-        {/* Section 5: 구간 통계 (구간 선택 모드 · 현재 구간) */}
-        <div className="space-y-1 pt-1 border-t border-slate-300">
-          <div className="flex items-center justify-between text-[10.5px]">
-            <label htmlFor="range-select-toggle" className="font-bold text-[#334155] cursor-pointer select-none">
-              구간 통계
-            </label>
-            <label className="flex items-center gap-1 cursor-pointer select-none" title="켜면 그래프를 드래그해 구간을 고릅니다 (꺼져 있어도 Shift+드래그)">
-              <span className={`text-[10px] font-semibold ${rangeSelectMode ? 'text-[#B45309]' : 'text-[#64748B]'}`}>구간 선택</span>
-              <span className="relative inline-flex">
-                <input
-                  id="range-select-toggle"
-                  type="checkbox"
-                  role="switch"
-                  checked={rangeSelectMode}
-                  onChange={e => setRangeSelectMode(e.target.checked)}
-                  className="peer sr-only"
-                />
-                <span className="w-7 h-4 rounded-full bg-slate-300 peer-checked:bg-[#F59E0B] transition-colors" />
-                <span className="absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white shadow-2xs transition-transform peer-checked:translate-x-3" />
-              </span>
-            </label>
-          </div>
-          {statRange ? (
-            <div className="flex items-center justify-between gap-1 px-2 py-1 rounded-lg border border-[#FCD34D] bg-[#FFFBEB] text-[10.5px]" data-range-summary>
-              <span className="min-w-0">
-                <span className="font-bold text-[#0F172A] tabular-nums">
-                  {statRange[0].toFixed(1)} ~ {statRange[1].toFixed(1)} s
-                </span>
-                <span className="ml-1 text-[#B45309] tabular-nums">({(statRange[1] - statRange[0]).toFixed(1)} s)</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setStatRange(null)}
-                className="shrink-0 flex items-center gap-0.5 px-1 py-[1px] rounded border border-slate-300 bg-white text-[10px] font-semibold text-[#475569] hover:text-[#DC2626] hover:border-[#FCA5A5] cursor-pointer"
-                title="구간 해제 (모든 그래프)"
-              >
-                <X className="w-3 h-3" />
-                해제
-              </button>
-            </div>
-          ) : null}
-        </div>
-
         {/* Section 4: Recipe 선택 */}
         <div className="space-y-1 pt-1 border-t border-slate-300">
           <div className="flex items-center justify-between text-[10.5px]">
@@ -1113,6 +1113,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
             axes={multiData.axes}
             steps={multiData.steps}
             showSteps
+            selectMode={rangeSelectMode}
             stepColors={STEP_PALETTE}
             timeLabel="Time (sec)"
           />
