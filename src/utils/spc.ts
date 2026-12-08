@@ -33,7 +33,7 @@ export interface SpcMetricDef {
   unit: string;
   digits: number;
   /** 항목 묶음 (선택칩 정렬용) */
-  group: 'RF' | 'Matcher' | 'Pressure' | 'Time';
+  group: 'RF' | 'Matcher' | 'Pressure' | 'Time' | 'Gas' | 'Heater';
   get: (r: AnalysisFileResult) => number | null | undefined;
   /** 값이 없을 때 안내 */
   emptyHint?: string;
@@ -52,18 +52,49 @@ export const SPC_METRICS: SpcMetricDef[] = [
     group: 'Time',
     get: r => (r.tReach !== null && r.tReach !== undefined && r.tOn !== null && r.tOn !== undefined ? r.tReach - r.tOn : null),
   },
-  { id: 'dcBiasAvg', name: 'Vdc Avg', unit: 'V', digits: 1, group: 'Matcher', get: r => r.monitoringData?.matcherDCBiasAvg },
-  { id: 'irmsAvg', name: 'Irms Avg', unit: 'A', digits: 2, group: 'Matcher', get: r => r.monitoringData?.matcherIrmsAvg },
-  { id: 'loadAvg', name: 'Load Avg', unit: '%', digits: 1, group: 'Matcher', get: r => r.monitoringData?.matcherLoadAvg },
-  { id: 'tuneAvg', name: 'Tune Avg', unit: '%', digits: 1, group: 'Matcher', get: r => r.monitoringData?.matcherTuneAvg },
-  { id: 'tvPosAvg', name: 'T/V Position Avg', unit: '%', digits: 1, group: 'Pressure', get: r => r.monitoringData?.tvPositionAvg },
+  { id: 'dcBiasAvg', name: 'Vdc', unit: 'V', digits: 1, group: 'Matcher', get: r => r.monitoringData?.matcherDCBiasAvg },
+  { id: 'irmsAvg', name: 'Irms', unit: 'A', digits: 2, group: 'Matcher', get: r => r.monitoringData?.matcherIrmsAvg },
+  { id: 'loadAvg', name: 'Load', unit: '%', digits: 1, group: 'Matcher', get: r => r.monitoringData?.matcherLoadAvg },
+  { id: 'tuneAvg', name: 'Tune', unit: '%', digits: 1, group: 'Matcher', get: r => r.monitoringData?.matcherTuneAvg },
+  { id: 'tvPosAvg', name: 'T/V Position', unit: '%', digits: 1, group: 'Pressure', get: r => r.monitoringData?.tvPositionAvg },
   // 요청 순서 목록에 없던 항목: 삭제하지 않고 맨 뒤에 유지
-  { id: 'vppAvg', name: 'Vpp Avg', unit: 'V', digits: 1, group: 'Matcher', get: r => r.monitoringData?.matcherVppAvg },
+  { id: 'vppAvg', name: 'Vpp', unit: 'V', digits: 1, group: 'Matcher', get: r => r.monitoringData?.matcherVppAvg },
 ];
+
+/** 드롭다운으로 추가할 수 있는 Parameter (Depo 구간 평균값 등, Run마다 값 1개) */
+const devAvg = (k: keyof AnalysisFileResult['deviation']) => (r: AnalysisFileResult) => {
+  const st = r.deviation?.[k] as { avg?: number | null } | undefined;
+  return st?.avg ?? null;
+};
+export const SPC_EXTRA_METRICS: SpcMetricDef[] = [
+  { id: 'x_rfFwd', name: 'RF Forward', unit: 'W', digits: 1, group: 'RF', get: devAvg('rfForward') },
+  { id: 'x_rsdPower', name: 'RSD Power', unit: 'W', digits: 1, group: 'RF', get: r => r.monitoringData?.rsdPower },
+  { id: 'x_rsdTime', name: 'RSD Time', unit: 's', digits: 2, group: 'RF', get: r => r.monitoringData?.rsdTime },
+  { id: 'x_r', name: 'R', unit: 'Ω', digits: 2, group: 'Matcher', get: r => r.monitoringData?.rfChR },
+  { id: 'x_x', name: 'X', unit: 'Ω', digits: 2, group: 'Matcher', get: r => r.monitoringData?.rfChX },
+  { id: 'x_tvPress', name: 'T/V Pressure', unit: 'mTorr', digits: 1, group: 'Pressure', get: devAvg('tvPressure') },
+  { id: 'x_spacing', name: 'Lift Spacing', unit: 'mils', digits: 1, group: 'Pressure', get: devAvg('liftSpacing') },
+  { id: 'x_sih4', name: 'SiH4', unit: 'sccm', digits: 1, group: 'Gas', get: devAvg('pyroSiH4') },
+  { id: 'x_nh3', name: 'NH3', unit: 'sccm', digits: 1, group: 'Gas', get: devAvg('pyroNH3') },
+  { id: 'x_n2o', name: 'N2O', unit: 'sccm', digits: 1, group: 'Gas', get: devAvg('pyroN2O') },
+  { id: 'x_pn2', name: 'PN2', unit: 'sccm', digits: 1, group: 'Gas', get: devAvg('pyroPN2') },
+  { id: 'x_ar', name: 'Ar', unit: 'sccm', digits: 1, group: 'Gas', get: devAvg('pyroAr') },
+  { id: 'x_h2', name: 'H2', unit: 'sccm', digits: 1, group: 'Gas', get: devAvg('pyroH2') },
+  { id: 'x_nf3', name: 'NF3', unit: 'sccm', digits: 1, group: 'Gas', get: devAvg('oxyNF3') },
+  { id: 'x_gateIn1', name: 'Gate In1', unit: '℃', digits: 1, group: 'Heater', get: devAvg('gateIn1') },
+  { id: 'x_gateOut2', name: 'Gate Out2', unit: '℃', digits: 1, group: 'Heater', get: devAvg('gateOut2') },
+  { id: 'x_winIn3', name: 'Window In3', unit: '℃', digits: 1, group: 'Heater', get: devAvg('windowIn3') },
+  { id: 'x_winOut4', name: 'Window Out4', unit: '℃', digits: 1, group: 'Heater', get: devAvg('windowOut4') },
+  { id: 'x_side5', name: 'Side1 In5', unit: '℃', digits: 1, group: 'Heater', get: devAvg('side1In5') },
+];
+/** 기본 목록 + 추가 목록 */
+export const SPC_ALL_METRICS: SpcMetricDef[] = [...SPC_METRICS, ...SPC_EXTRA_METRICS];
+/** 화면 이름: 'Vdc (V)' */
+export const spcMetricLabel = (m: SpcMetricDef) => `${m.name} (${m.unit})`;
 
 export const SPC_DEFAULT_METRICS = ['reflectMax', 'rfRamp', 'dcBiasAvg', 'tvPosAvg'];
 
-export const getSpcMetric = (id: string): SpcMetricDef | undefined => SPC_METRICS.find(m => m.id === id);
+export const getSpcMetric = (id: string): SpcMetricDef | undefined => SPC_ALL_METRICS.find(m => m.id === id);
 
 export const readMetric = (m: SpcMetricDef, r: AnalysisFileResult): number | null => {
   try {

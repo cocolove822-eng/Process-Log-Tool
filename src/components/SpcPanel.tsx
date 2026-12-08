@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Check, Copy, Info } from 'lucide-react';
+import { Activity, Check, Copy, Info, Plus, X } from 'lucide-react';
 import { AnalysisFileResult, ParsedLogFile } from '../types/pecvd';
 import { useTheme } from '../context/ThemeContext';
 import { useStoredState } from '../utils/trendStore';
@@ -11,6 +11,9 @@ import {
   fmtSpc,
   readMetric,
   SPC_METRICS,
+  SPC_ALL_METRICS,
+  SPC_EXTRA_METRICS,
+  spcMetricLabel,
   SPC_MIN_POINTS,
   SPC_RULE_LABEL,
   SPC_RUN_LENGTH,
@@ -355,6 +358,19 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
   const [copied, setCopied] = useState(false);
   // 그래프 배치: 한 행에 1·2·3개 (탭을 다녀와도 유지)
   const [cols, setCols] = useStoredState<1 | 2 | 3>('spc.cols', 1);
+  // 드롭다운으로 추가한 Parameter (목록에 함께 표시)
+  const [addedIds, setAddedIds] = useStoredState<string[]>('spc.added', []);
+  const listMetrics = useMemo(() => [...SPC_METRICS, ...SPC_EXTRA_METRICS.filter(m => addedIds.includes(m.id))], [addedIds]);
+  const addable = SPC_EXTRA_METRICS.filter(m => !addedIds.includes(m.id));
+  const addMetric = (id: string) => {
+    if (!id) return;
+    setAddedIds(prev => (prev.includes(id) ? prev : [...prev, id]));
+    setMetricIds(prev => (prev.includes(id) ? prev : [...prev, id]));
+  };
+  const removeAdded = (id: string) => {
+    setAddedIds(prev => prev.filter(x => x !== id));
+    setMetricIds(prev => prev.filter(x => x !== id));
+  };
 
   const allRuns = useMemo(() => buildSpcRuns(results, files), [results, files]);
   const groups = useMemo(() => buildSpcGroups(allRuns), [allRuns]);
@@ -374,7 +390,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
   const charts = useMemo(
     () =>
       metricIds
-        .map(id => SPC_METRICS.find(m => m.id === id))
+        .map(id => SPC_ALL_METRICS.find(m => m.id === id))
         .filter((m): m is NonNullable<typeof m> => !!m)
         .map(m => computeSpcChart(m, runs, effBase)),
     [metricIds, runs, effBase],
@@ -383,7 +399,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
   // 항목 칩: 위반 개수 · 값 유무 (현재 대상 Run 기준)
   const chipInfo = useMemo(() => {
     const info: Record<string, { flagged: number; hasValue: boolean; counts: Record<SpcRule, number> }> = {};
-    SPC_METRICS.forEach(m => {
+    SPC_ALL_METRICS.forEach(m => {
       const c = computeSpcChart(m, runs, effBase);
       info[m.id] = { flagged: c.flagged, hasValue: c.n > 0, counts: ruleCounts(c) };
     });
@@ -391,7 +407,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
   }, [runs, effBase]);
 
   const toggleMetric = (id: string) =>
-    setMetricIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id].sort((a, b) => SPC_METRICS.findIndex(m => m.id === a) - SPC_METRICS.findIndex(m => m.id === b))));
+    setMetricIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id].sort((a, b) => SPC_ALL_METRICS.findIndex(m => m.id === a) - SPC_ALL_METRICS.findIndex(m => m.id === b))));
 
   const pick = (resultIdx: number) => onSelectRunIdx?.(selectedRunIdx === resultIdx ? null : resultIdx);
 
@@ -401,7 +417,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
       const judge = charts
         .map(c => {
           const p = c.points.find(pt => pt.run.resultIdx === run.resultIdx);
-          return p && p.rules.length ? `${c.metric.name}: ${RULE_ORDER.filter(r => p.rules.includes(r)).map(r => SPC_RULE_LABEL[r]).join('/')}` : '';
+          return p && p.rules.length ? `${spcMetricLabel(c.metric)}: ${RULE_ORDER.filter(r => p.rules.includes(r)).map(r => SPC_RULE_LABEL[r]).join('/')}` : '';
         })
         .filter(Boolean)
         .join(' · ');
@@ -527,7 +543,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
             }
           >
             <div className="flex flex-col gap-1" role="group" aria-label="SPC Parameter 항목">
-              {SPC_METRICS.map(m => {
+              {listMetrics.map(m => {
                 const on = metricIds.includes(m.id);
                 const ci = chipInfo[m.id];
                 return (
@@ -539,19 +555,71 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                     className={`w-full flex items-center gap-1.5 h-[26px] px-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
                       on ? 'bg-[#C7DBFA] border-[#2563EB] text-[#1D4ED8]' : 'bg-white border-slate-300 text-[#334155] hover:bg-slate-50'
                     } ${ci && !ci.hasValue ? 'opacity-55' : ''}`}
-                    title={ci && !ci.hasValue ? `${m.name}: 값 없음${m.emptyHint ? ` (${m.emptyHint})` : ''}` : `${m.name} [${m.unit}]`}
+                    title={ci && !ci.hasValue ? `${m.name}: 값 없음${m.emptyHint ? ` (${m.emptyHint})` : ''}` : spcMetricLabel(m)}
                   >
                     <span
                       className={`w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 border ${on ? 'bg-[#2563EB] border-[#2563EB]' : 'bg-white border-slate-300'}`}
                     >
                       {on && <Check className="w-2.5 h-2.5 text-white" />}
                     </span>
-                    <span className="truncate">{m.name}</span>
-                    <span className="ml-auto">{ci && ci.flagged > 0 && <RuleCountBadges counts={ci.counts} size="sm" />}</span>
+                    <span className="truncate">{spcMetricLabel(m)}</span>
+                    <span className="ml-auto flex items-center gap-1">
+                      {ci && ci.flagged > 0 && <RuleCountBadges counts={ci.counts} size="sm" />}
+                      {addedIds.includes(m.id) && (
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          data-spc-remove={m.id}
+                          title="목록에서 빼기"
+                          onClick={e => {
+                            e.stopPropagation();
+                            removeAdded(m.id);
+                          }}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') {
+                              e.stopPropagation();
+                              removeAdded(m.id);
+                            }
+                          }}
+                          className="w-4 h-4 rounded flex items-center justify-center text-[#94A3B8] hover:text-[#DC2626] hover:bg-red-50"
+                        >
+                          <X className="w-3 h-3" />
+                        </span>
+                      )}
+                    </span>
                   </button>
                 );
               })}
             </div>
+            {/* Parameter 추가 (드롭다운) */}
+            {addable.length > 0 && (
+              <label className="mt-1.5 flex items-center gap-1 h-[28px] px-1.5 rounded-lg border border-dashed border-[#93C5FD] bg-[#F8FAFC] hover:bg-[#EFF6FF] cursor-pointer">
+                <Plus className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                <select
+                  data-spc-add
+                  aria-label="SPC Parameter 추가"
+                  value=""
+                  onChange={e => addMetric(e.target.value)}
+                  className="flex-1 min-w-0 bg-transparent text-[11px] font-bold text-[#2563EB] cursor-pointer focus:outline-none"
+                >
+                  <option value="">Parameter 추가…</option>
+                  {(['RF', 'Matcher', 'Pressure', 'Gas', 'Heater'] as const).map(g => {
+                    const opts = addable.filter(m => m.group === g);
+                    if (!opts.length) return null;
+                    const label = g === 'Pressure' ? '압력 · 기구' : g === 'Heater' ? 'Heater (온도)' : g;
+                    return (
+                      <optgroup key={g} label={label}>
+                        {opts.map(m => (
+                          <option key={m.id} value={m.id}>
+                            {spcMetricLabel(m)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    );
+                  })}
+                </select>
+              </label>
+            )}
           </SideCard>
 
           {/* 4. 판정 규칙 (범례) */}
@@ -609,7 +677,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                   <span className="flex items-center gap-1.5 text-[12.5px] font-bold text-[#0F172A] whitespace-nowrap">
                     <Activity className="w-3.5 h-3.5 text-[#0EA5E9]" />
                     {c.metric.name}
-                    <span className="text-[10.5px] font-semibold text-[#64748B]">[{c.metric.unit}]</span>
+                    <span className="text-[10.5px] font-semibold text-[#64748B]">({c.metric.unit})</span>
                     {c.flagged > 0 ? (
                       <RuleCountBadges counts={ruleCounts(c)} />
                     ) : c.cl !== null ? (
