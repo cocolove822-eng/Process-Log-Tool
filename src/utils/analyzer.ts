@@ -1383,6 +1383,16 @@ export function analyzeLogFile(
 
     if (targetSet <= 0 && maxAct < 5) return null;
 
+    // 이전 Step에서 넘어온 '잔류' 가스 걸러내기
+    //  - Step 첫 행의 Set/Act가 바로 앞 행(이전 Step 마지막 행)에서 이어진 값이고, 이 Step 안에서 꺼지는 경우
+    //    (예: Depo BBN의 H2 16,360이 PUMP 첫 행에 잠깐 찍히고 0으로 내려감) → 새로 켠 것이 아니므로 시작 시점 아님
+    const firstGi = rows.indexOf(stepRows[0]);
+    const prevStepRow = firstGi > 0 ? rows[firstGi - 1] : undefined;
+    const setCarried = !!prevStepRow && (setGetter(prevStepRow) ?? 0) > 0 && (setGetter(stepRows[0]) ?? 0) > 0;
+    const setShutOff = stepRows.some(r => (setGetter(r) ?? 0) <= 0);
+    const actCarried = !!prevStepRow && (actGetter(prevStepRow) ?? 0) >= thresh && (actGetter(stepRows[0]) ?? 0) >= thresh;
+    const actDecays = stepRows.some(r => (actGetter(r) ?? 0) < thresh);
+
     if (targetSet > 0) {
       // 1순위: stepRows 내부에서 0(또는 이전값)에서 targetSet으로 튀어 오른 전환점 포착 (예: Step 6 PRESTAB2 Row 10: 0.3s)
       let switchRow = stepRows.find((r, idx) => {
@@ -1414,6 +1424,9 @@ export function analyzeLogFile(
         });
       }
 
+      // 이어진 Set이 이 Step에서 꺼지기만 하고 다시 켜지지 않음 → 잔류값 (시작 아님)
+      if (!switchRow && setCarried && setShutOff) return null;
+
       if (switchRow) {
         // 실제 유량 반응 시점: Set 전환 행부터 Act가 '목표의 1% 이상(최소 5)'으로 처음 올라온 행
         //  - 장비마다 Set을 로그에 찍는 시점이 다름 (Kairos: Step 첫 행, Rex: 약 0.3초 뒤) → 실제 H/W 반응 기준으로 통일
@@ -1443,7 +1456,7 @@ export function analyzeLogFile(
           return true;
         }
         return (actGetter(stepRows[idx - 1]) ?? 0) < thresh;
-      }) ?? stepRows.find(r => (actGetter(r) ?? 0) >= thresh);
+      }) ?? (actCarried && actDecays ? undefined : stepRows.find(r => (actGetter(r) ?? 0) >= thresh));
 
       if (flowRow) return Math.round((flowRow.stepAllTime ?? 0) * 10) / 10;
     }
