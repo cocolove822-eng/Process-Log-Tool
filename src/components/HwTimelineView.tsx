@@ -333,8 +333,8 @@ export const HwTimelineView: React.FC<Props> = ({
                   const why = !st ? orderViol[`${item.side}:${item.field}`] : undefined;
                   pts.push({ item, v, hollow: st === 'trans', alarm: !st && (!!item.alarm?.(v) || !!why), why });
                 });
-                // 묶지 않고 각자 실제 시점 위치에 표시
-                //  - 0.1초 단위로 완전히 같은 시점인 점들만 살짝 비켜 겹쳐 그림 (카드 겹치듯)
+                // 각 점은 실제 시점 위치에 표시
+                //  - 0.1초 단위로 완전히 같은 시점인 점들만 하나의 묶음 상자로 모음
                 const sorted = [...pts].sort((a, b) => a.v - b.v);
                 const groups: (typeof pts)[] = [];
                 sorted.forEach(p => {
@@ -373,28 +373,44 @@ export const HwTimelineView: React.FC<Props> = ({
                       {pts.length === 0 && kept.length > 0 && (
                         <span className="absolute inset-0 flex items-center justify-center text-[9px] text-slate-400 font-semibold">유지</span>
                       )}
-                      {groups.map((g, gi) =>
-                        g.map((p, i) => {
-                          // 같은 시점 n개: 가로 4px·세로 3px씩 대각선으로 비켜 겹침 (가운데 정렬)
-                          const k = i - (g.length - 1) / 2;
+                      {groups.map((g, gi) => {
+                        if (g.length === 1) {
+                          const p = g[0];
                           return (
                             <span
-                              key={`${gi}_${i}`}
+                              key={gi}
                               data-hw-pt={p.item.field}
-                              data-hw-overlap={g.length > 1 ? g.length : undefined}
-                              className="absolute flex"
-                              style={{
-                                left: `${pct(l, p.v)}%`,
-                                top: '50%',
-                                transform: `translate(calc(-50% + ${k * 4}px), calc(-50% + ${-k * 3}px))`,
-                                zIndex: (p.alarm ? 20 : 10) + i,
-                              }}
+                              className="absolute -translate-x-1/2 -translate-y-1/2 flex"
+                              style={{ left: `${pct(l, p.v)}%`, top: '50%', zIndex: p.alarm ? 3 : 2 }}
                             >
                               <Marker shape={p.item.shape} color={p.item.color} hollow={p.hollow} alarm={p.alarm} />
                             </span>
                           );
-                        })
-                      )}
+                        }
+                        // 같은 시점 묶음: 작은 상자 안에 세로 3개씩 정리
+                        const rows = Math.min(g.length, 3);
+                        return (
+                          <span
+                            key={gi}
+                            data-hw-cluster={g.length}
+                            className="absolute -translate-x-1/2 -translate-y-1/2 grid gap-[2px] p-[2px] rounded-[4px] bg-white/90 border border-slate-300"
+                            style={{
+                              left: `${pct(l, g[0].v)}%`,
+                              top: '50%',
+                              zIndex: g.some(p => p.alarm) ? 3 : 2,
+                              gridTemplateRows: `repeat(${rows}, 6px)`,
+                              gridAutoFlow: 'column',
+                              gridAutoColumns: '6px',
+                            }}
+                          >
+                            {g.map((p, i) => (
+                              <span key={i} data-hw-pt={p.item.field} className="flex items-center justify-center">
+                                <Marker shape={p.item.shape} color={p.item.color} hollow={p.hollow} alarm={p.alarm} size={6} />
+                              </span>
+                            ))}
+                          </span>
+                        );
+                      })}
                     </div>
                   </td>
                 );
