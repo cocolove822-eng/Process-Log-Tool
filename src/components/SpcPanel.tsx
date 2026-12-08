@@ -24,7 +24,8 @@ const RULE_COLOR: Record<SpcRule, string> = {
   side: '#D97706', // 7점 연속 한쪽: 주황
   trend: '#7C3AED', // 7점 연속 상승·하강: 보라
 };
-const RULE_ORDER: SpcRule[] = ['beyond', 'trend', 'side'];
+// '7점 연속 한쪽'은 판정에서 뺌
+const RULE_ORDER: SpcRule[] = ['beyond', 'trend'];
 
 const ALL_GROUPS = '__all__';
 
@@ -63,7 +64,7 @@ const RuleCountBadges: React.FC<{ counts: Record<SpcRule, number>; size?: 'sm' |
         key={r}
         data-rule-count={r}
         className={`inline-flex items-center gap-1 rounded-full font-bold tabular-nums whitespace-nowrap ${size === 'sm' ? 'px-1.5 h-[15px] text-[9.5px]' : 'px-2 h-[18px] text-[10.5px]'}`}
-        style={{ backgroundColor: `${RULE_COLOR[r]}2E`, color: RULE_COLOR[r], border: `1px solid ${RULE_COLOR[r]}88` }}
+        style={{ backgroundColor: `${RULE_COLOR[r]}40`, color: RULE_COLOR[r], border: `1px solid ${RULE_COLOR[r]}AA` }}
       >
         {size === 'md' && <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: RULE_COLOR[r] }} />}
         {size === 'md' ? `${RULE_SHORT[r]} ${counts[r]}` : counts[r]}
@@ -219,21 +220,21 @@ const SpcChartView: React.FC<{
             y={Math.max(padT, yOf(ucl))}
             width={plotW}
             height={Math.max(0, Math.min(padT + plotH, yOf(lcl)) - Math.max(padT, yOf(ucl)))}
-            fill="#D1FAE5"
-            opacity={0.6}
+            fill="#A7F3D0"
+            opacity={0.5}
           />
         )}
         {/* 연속 규칙 구간: 위쪽 얇은 띠 */}
         {runBands.map((b, i) => (
           <g key={`band${i}`} data-spc-runband>
             <rect x={b.x1} y={padT + 2 + b.lane * 6} width={Math.max(2, b.x2 - b.x1)} height={3.5} rx={1.75} fill={b.color} opacity={0.75} />
-            <rect x={b.x1} y={padT} width={Math.max(0, b.x2 - b.x1)} height={plotH} fill={b.color} opacity={0.08} />
+            <rect x={b.x1} y={padT} width={Math.max(0, b.x2 - b.x1)} height={plotH} fill={b.color} opacity={0.12} />
           </g>
         ))}
         {/* 눈금 (가로 점선만, 테두리 없이 왼쪽·아래 축) */}
         {ticks.map(t => (
           <g key={t}>
-            <line x1={padL} x2={padL + plotW} y1={yOf(t)} y2={yOf(t)} stroke="#CBD5E1" strokeDasharray="2 3" />
+            <line x1={padL} x2={padL + plotW} y1={yOf(t)} y2={yOf(t)} stroke="#94A3B8" strokeOpacity={0.6} strokeDasharray="2 3" />
             <text x={padL - 6} y={yOf(t) + 3.5} fontSize={9.5} textAnchor="end" fill="#64748B">
               {fmtSpc(t, Math.max(0, Math.min(metric.digits, 2)))}
             </text>
@@ -334,7 +335,7 @@ const SpcChartView: React.FC<{
 /** 왼쪽 설정 카드 (공정 분석 매니저와 같은 세로 카드) */
 const SideCard: React.FC<{ title: string; children: React.ReactNode; right?: React.ReactNode }> = ({ title, children, right }) => (
   <div className="bg-white border border-slate-300 rounded-xl overflow-hidden">
-    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#E2E8F0] border-b border-slate-200">
+    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#D5DCE5] border-b border-slate-200">
       <span className="text-[11px] font-bold text-[#334155] whitespace-nowrap">{title}</span>
       {right}
     </div>
@@ -348,7 +349,8 @@ const SideCard: React.FC<{ title: string; children: React.ReactNode; right?: Rea
 /* ------------------------------------------------------------------ */
 export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunIdx, onSelectRunIdx }) => {
   const { theme } = useTheme();
-  const [metricIds, setMetricIds] = useState<string[]>([]);
+  // 기본 Parameter: RF Reflect Max · RF 도달 소요시간
+  const [metricIds, setMetricIds] = useState<string[]>(['reflectMax', 'rfRamp']);
   const [groupKey, setGroupKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   // 그래프 배치: 한 행에 1·2·3개 (탭을 다녀와도 유지)
@@ -466,7 +468,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
               value={activeGroup}
               onChange={e => setGroupKey(e.target.value)}
               title={'같은 Recipe 기준: Recipe 이름 · Depo Layer 이름이 같고, Main Depo Step의 RF Power · Pressure · Spacing · Process Gas 유량 Set 값이 모두 같은 Run\n(조건이 다르면 이름 뒤에 다른 값을 붙여 따로 묶음)'}
-              className="w-full h-[28px] px-1.5 bg-[#DBEAFE] border border-[#93C5FD] rounded-lg font-bold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#2563EB] truncate"
+              className="w-full h-[28px] px-1.5 bg-[#C7DBFA] border border-[#93C5FD] rounded-lg font-bold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#2563EB] truncate"
             >
               {groups.map(g => (
                 <option key={g.key} value={g.key}>
@@ -487,7 +489,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
 
           {/* 2. 그래프 배치 */}
           <SideCard title="2. 그래프 배치">
-            <div data-spc-cols className="grid grid-cols-3 gap-1 bg-[#E2E8F0] p-0.5 rounded-xl border border-slate-300" role="radiogroup" aria-label="SPC 그래프 배치">
+            <div data-spc-cols className="grid grid-cols-3 gap-1 bg-[#D5DCE5] p-0.5 rounded-xl border border-slate-300" role="radiogroup" aria-label="SPC 그래프 배치">
               {([1, 2, 3] as const).map(n => (
                 <button
                   key={n}
@@ -535,7 +537,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                     aria-pressed={on}
                     onClick={() => toggleMetric(m.id)}
                     className={`w-full flex items-center gap-1.5 h-[26px] px-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
-                      on ? 'bg-[#DBEAFE] border-[#2563EB] text-[#1D4ED8]' : 'bg-white border-slate-300 text-[#334155] hover:bg-slate-50'
+                      on ? 'bg-[#C7DBFA] border-[#2563EB] text-[#1D4ED8]' : 'bg-white border-slate-300 text-[#334155] hover:bg-slate-50'
                     } ${ci && !ci.hasValue ? 'opacity-55' : ''}`}
                     title={ci && !ci.hasValue ? `${m.name}: 값 없음${m.emptyHint ? ` (${m.emptyHint})` : ''}` : `${m.name} [${m.unit}]`}
                   >
@@ -567,7 +569,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
               </li>
             </ul>
             <div data-spc-why className="mt-1.5 pt-1.5 border-t border-slate-200 text-[10px] leading-snug text-[#64748B]">
-              <b className="text-[#475569]">왜 {SPC_RUN_LENGTH}점?</b> 공정이 정상일 경우 {SPC_RUN_LENGTH}개 Run이 우연히 모두 평균 한쪽에 몰릴 확률은 약 1.6%(1/64)뿐이라, 이상신호로 봅니다. 국내 현장 관행(JIS) 기준
+              <b className="text-[#475569]">왜 {SPC_RUN_LENGTH}점?</b> 공정이 정상일 경우 {SPC_RUN_LENGTH}개 Run이 우연히 계속 상승(또는 하강)할 확률은 약 0.04%(1/2520)뿐이라, 이상신호로 봅니다. 국내 현장 관행(JIS) 기준
             </div>
           </SideCard>
 
@@ -638,7 +640,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                       {c.cl !== null && (
                         <table data-spc-limits className="w-full border-collapse rounded-lg overflow-hidden">
                           <thead>
-                            <tr className="bg-[#E2E8F0] text-[#475569] text-[10px]">
+                            <tr className="bg-[#D5DCE5] text-[#475569] text-[10px]">
                               <th className="text-left font-bold px-1.5 py-1 border-b border-slate-200" colSpan={2}>
                                 관리선
                               </th>
@@ -674,7 +676,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
 
                       {c.segments.length > 0 && (
                         <div data-spc-violations className="rounded-lg border border-slate-200 overflow-hidden">
-                          <div className="px-1.5 py-1 bg-[#E2E8F0] text-[10px] font-bold text-[#475569] border-b border-slate-200">판정</div>
+                          <div className="px-1.5 py-1 bg-[#D5DCE5] text-[10px] font-bold text-[#475569] border-b border-slate-200">판정</div>
                           <ul className="px-1.5 py-1 space-y-1">
                             {c.segments.slice(0, 8).map((sg, i) => {
                               const a = c.points[sg.from].run.result.displayNo;

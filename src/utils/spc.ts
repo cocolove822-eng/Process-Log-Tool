@@ -7,7 +7,7 @@
  * - 관리 한계 UCL / LCL = CL ± 3σ
  * - 판정 규칙
  *   1) 관리선 밖: UCL 초과 또는 LCL 미만
- *   2) 7점 연속 한쪽: 7개 이상 연속으로 CL 위(또는 아래) — CL과 같은 값은 연속을 끊음
+ *   2) (사용 안 함) 7점 연속 한쪽: 7개 이상 연속으로 CL 위(또는 아래)
  *   3) 7점 연속 상승·하강: 7개 이상 연속으로 계속 커짐(또는 계속 작아짐) — 같은 값은 연속을 끊음
  */
 import { AnalysisFileResult, ParsedLogFile, ProcessDataSetRow } from '../types/pecvd';
@@ -20,6 +20,8 @@ export const SPC_RULE_LABEL: Record<SpcRule, string> = {
   trend: '7점 연속 상승·하강',
 };
 
+/** '7점 연속 한쪽' 규칙 사용 여부 (사용자 요청으로 끔 — 관리선 밖 · 연속 상승·하강만 판정) */
+export const SPC_USE_SIDE_RULE = false;
 /** 연속 판정에 필요한 점 수 */
 export const SPC_RUN_LENGTH = 7;
 /** 개별값 관리도 상수 d2 (n=2) */
@@ -291,7 +293,7 @@ export const computeSpcChart = (metric: SpcMetricDef, runs: SpcRun[], baseCount 
 
   // 2) 7점 연속 한쪽 (CL과 같은 값은 연속을 끊음)
   const side = (v: number) => (v > cl + tol ? 1 : v < cl - tol ? -1 : 0);
-  for (let i = 0; i < n; ) {
+  for (let i = 0; SPC_USE_SIDE_RULE && i < n; ) {
     const s0 = side(valued[i].value);
     if (s0 === 0) {
       i++;
