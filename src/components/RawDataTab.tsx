@@ -62,27 +62,12 @@ const OVERSCAN = 25;   // Pre-rendered buffer rows above & below viewport for 60
 // ============================================================================
 // [공정 종합 분석] 100% 동일한 삼성/SK하이닉스 실무 엔지니어링 엑셀 그리드 스타일 상수
 // ============================================================================
-const TINT_FIXED_TH1 = 'py-1 px-1 border border-slate-400 bg-[#CBD5E1] text-[#0F172A] font-bold text-[11px] font-sans align-middle';
-const TINT_FIXED_TH2 = 'py-0.5 px-0.5 border border-slate-400 bg-[#DDE3EA] text-[#0F172A] font-bold text-[11px] font-sans align-middle';
-
-const TINT_RF_TH1 = 'py-1 px-1 border border-slate-400 bg-[#C2D7EF] text-[#1E3A8A] font-bold text-[11px] font-sans align-middle';
-const TINT_RF_TH2 = 'py-0.5 px-0.5 border border-slate-400 bg-[#D7E5F4] text-[#1E3A8A] font-bold text-[11px] font-sans align-middle';
-
-const TINT_MATCHER_TH1 = 'py-1 px-1 border border-slate-400 bg-[#C1E2D4] text-[#065F46] font-bold text-[11px] font-sans align-middle';
-const TINT_MATCHER_TH2 = 'py-0.5 px-0.5 border border-slate-400 bg-[#D8EDE4] text-[#065F46] font-bold text-[11px] font-sans align-middle';
-
-// T/V & Pressure: 연두·올리브 계열 (Matcher 민트, Gas 호박색과 구분)
-const TINT_PRES_TH1 = 'py-1 px-1 border border-slate-400 bg-[#DCE3B0] text-[#4D5A0E] font-bold text-[11px] font-sans align-middle';
-const TINT_PRES_TH2 = 'py-0.5 px-0.5 border border-slate-400 bg-[#EAEFCC] text-[#4D5A0E] font-bold text-[11px] font-sans align-middle';
-
-const TINT_LIFT_TH1 = 'py-1 px-1 border border-slate-400 bg-[#D9D7F1] text-[#3730A3] font-bold text-[11px] font-sans align-middle';
-const TINT_LIFT_TH2 = 'py-0.5 px-0.5 border border-slate-400 bg-[#EAE8F8] text-[#3730A3] font-bold text-[11px] font-sans align-middle';
-
-const TINT_GAS_TH1 = 'py-1 px-1 border border-slate-400 bg-[#EEDBB8] text-[#78350F] font-bold text-[11px] font-sans align-middle';
-const TINT_GAS_TH2 = 'py-0.5 px-0.5 border border-slate-400 bg-[#F4E7CE] text-[#78350F] font-bold text-[11px] font-sans align-middle';
-
-const TINT_HEAT_TH1 = 'py-1 px-1 border border-slate-400 bg-[#F2CCD1] text-[#881337] font-bold text-[11px] font-sans align-middle';
-const TINT_HEAT_TH2 = 'py-0.5 px-0.5 border border-slate-400 bg-[#F7DEE2] text-[#881337] font-bold text-[11px] font-sans align-middle';
+// 표 머리 색: 공정 종합분석과 같은 규칙 (src/utils/tableTints.ts)
+import {
+  TINT_FIXED_TH1, TINT_FIXED_TH2, TINT_RF_TH1, TINT_RF_TH2, TINT_PRES_TH1, TINT_PRES_TH2,
+  TINT_LIFT_TH1, TINT_LIFT_TH2, TINT_MATCHER_TH1, TINT_MATCHER_TH2, TINT_GAS_TH1, TINT_GAS_TH2,
+  TINT_HEAT_TH1, TINT_HEAT_TH2,
+} from '../utils/tableTints';
 
 /**
  * Utility helper to format numbers with thousand-separator commas
@@ -588,28 +573,28 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
     if (mode.includes('PRESS')) {
       const pressVal = Math.round(r.tvPressure).toLocaleString();
       return (
-        <span className="text-[#3F4A0A] font-bold" title="Pressure 제어 모드 (정수)">
-          {pressVal}<span className="ml-px text-[9px] text-[#65750F] font-sans font-semibold">(P)</span>
+        <span className="text-[#115E59] font-bold" title="Pressure 제어 모드 (정수)">
+          {pressVal}<span className="ml-px text-[9px] text-[#0F766E] font-sans font-semibold">(P)</span>
         </span>
       );
     }
     if (mode.includes('POS')) {
       const posVal = fmtNum(r.tvPosition, 1);
       return (
-        <span className="text-[#3F4A0A] font-bold" title="Position 제어 모드 (T/V 위치 %)">
+        <span className="text-[#115E59] font-bold" title="Position 제어 모드 (T/V 위치 %)">
           {posVal}%{/* '%'로 Position 값임을 구분 (Pressure는 '(P)'), 64px 칸에서 잘리지 않도록 '(Pos)' 생략 */}
         </span>
       );
     }
     if (mode.includes('OPEN')) {
       return (
-        <span className="text-[#3F4A0A] font-bold" title="Valve Open">
+        <span className="text-[#115E59] font-bold" title="Valve Open">
           OPEN
         </span>
       );
     }
     return (
-      <span className="text-[#3F4A0A] font-bold">
+      <span className="text-[#115E59] font-bold">
         {r.tvPressure > 0 ? `${Math.round(r.tvPressure).toLocaleString()} (P)` : `${fmtNum(r.tvPosition, 1)}%`}
       </span>
     );
@@ -762,7 +747,7 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
               {/* 1-5. Gas Auto-Filter Info (Compact single-line pill) */}
               {usedGases.length > 0 && (
                 <div
-                  className="px-2 py-1 bg-[#EEDBB8]/40 border border-[#FED7AA] rounded-lg text-[10px] text-[#78350F] flex items-center justify-between"
+                  className="px-2 py-1 bg-[#FBF2DE] border border-[#F3DFB4] rounded-lg text-[10px] text-[#78350F] flex items-center justify-between"
                   title={`사용 Gas: ${usedGases.map(g => g.name).join(', ')}`}
                 >
                   <span className="font-bold flex items-center gap-1 text-[#78350F]">
@@ -927,7 +912,7 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
                       <th className={TINT_GAS_TH2}>
                         {g.name} Set
                       </th>
-                      <th className={`${TINT_GAS_TH2} font-bold text-[#C2410C]`}>
+                      <th className={`${TINT_GAS_TH2} font-bold text-[#B45309]`}>
                         {g.name} Act
                       </th>
                     </React.Fragment>
@@ -935,33 +920,33 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
 
                   {/* 5. Lift */}
                   <th className={TINT_LIFT_TH2}>Spacing Set</th>
-                  <th className={`${TINT_LIFT_TH2} text-[#4338CA] font-bold`}>Spacing Act</th>
+                  <th className={`${TINT_LIFT_TH2} text-[#0F766E] font-bold`}>Spacing Act</th>
                   <th className={TINT_LIFT_TH2} title="Lift Velocity (또는 Velcovity)">Lift Velocity</th>
                   <th className={TINT_LIFT_TH2}>Lift Acc/Dec</th>
 
                   {/* 4. T/V & Pressure */}
                   <th className={TINT_PRES_TH2}>T/V Mode</th>
-                  <th className={`${TINT_PRES_TH2} !text-[#3F4A0A] font-bold !bg-[#D6DE9E]`} title="Mode가 Pressure면 Pressure, Position이면 Position 표시">
+                  <th className={`${TINT_PRES_TH2} !text-[#115E59] font-bold`} title="Mode가 Pressure면 Pressure, Position이면 Position 표시">
                     T/V Active 제어
                   </th>
                   <th className={TINT_PRES_TH2}>Press Set</th>
-                  <th className={`${TINT_PRES_TH2} text-[#556B0B] font-bold`}>Press Act</th>
+                  <th className={`${TINT_PRES_TH2} text-[#0F766E] font-bold`}>Press Act</th>
                   <th className={TINT_PRES_TH2}>Pos Set</th>
-                  <th className={`${TINT_PRES_TH2} text-[#556B0B]`}>Pos Act</th>
+                  <th className={`${TINT_PRES_TH2} text-[#0F766E]`}>Pos Act</th>
 
                   {/* 3. Matcher */}
                   <th className={TINT_MATCHER_TH2}>Load</th>
                   <th className={TINT_MATCHER_TH2}>Tune</th>
                   <th className={TINT_MATCHER_TH2}>Vpp</th>
                   <th className={TINT_MATCHER_TH2}>Irms</th>
-                  <th className={`${TINT_MATCHER_TH2} text-[#047857] font-bold`}>Vdc</th>
+                  <th className={`${TINT_MATCHER_TH2} text-[#4338CA] font-bold`}>Vdc</th>
 
                   {/* 2. RF */}
                   <th className={TINT_RF_TH2}>RF On</th>
                   <th className={TINT_RF_TH2}>Fwd Set</th>
                   <th className={TINT_RF_TH2}>Fwd Set(A)</th>
                   <th className={`${TINT_RF_TH2} text-[#1D4ED8] font-bold`}>Fwd Act</th>
-                  <th className={`${TINT_RF_TH2} text-[#BE123C] font-bold`}>Reflect</th>
+                  <th className={`${TINT_RF_TH2} text-[#1E40AF] font-bold`}>Reflect</th>
 
                   {/* 7. Dynamic Heater Zones */}
                   {activeHeaterZones.map(zone => (
@@ -969,7 +954,7 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
                       <th className={TINT_HEAT_TH2} title={`${zone.name} Set Point`}>
                         {zone.name} Set
                       </th>
-                      <th className={`${TINT_HEAT_TH2} text-[#B91C1C] font-bold`} title={`${zone.name} Real Value`}>
+                      <th className={`${TINT_HEAT_TH2} text-[#7C5E45] font-bold`} title={`${zone.name} Real Value`}>
                         {zone.name}
                       </th>
                     </React.Fragment>
@@ -1065,7 +1050,7 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
                             <td className={`py-1 px-1 text-center text-slate-800 font-bold border border-slate-400${hc(`gas:${g.key}:set`)}`}>
                               {fmtNum(g.setGetter(r), 0)}
                             </td>
-                            <td className={`py-1 px-1 text-center font-bold text-[#C2410C] border border-slate-400${hc(`gas:${g.key}:act`)}`}>
+                            <td className={`py-1 px-1 text-center font-bold text-[#B45309] border border-slate-400${hc(`gas:${g.key}:act`)}`}>
                               {fmtNum(g.actGetter(r), 0)}
                             </td>
                           </React.Fragment>
@@ -1075,7 +1060,7 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
                         <td className={`py-1 px-1 text-center text-slate-800 font-bold border border-slate-400${hc('spSet')}`}>
                           {fmtNum(r.liftSpacingSet, 0)}
                         </td>
-                        <td className={`py-1 px-1 text-center border border-slate-400 text-[#4338CA] font-bold${hc('spAct')}`}>
+                        <td className={`py-1 px-1 text-center border border-slate-400 text-[#0F766E] font-bold${hc('spAct')}`}>
                           {fmtNum(r.liftSpacing, 0)}
                         </td>
                         <td className={`py-1 px-1 text-center border border-slate-400 text-slate-800 font-bold${hc('liftVel')}`}>
@@ -1097,37 +1082,37 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
                           {shortTvMode(r.tvCtrlModeSet || r.tvCtrlMode || '')}
                         </td>
                         {/* T/V Active 제어 (T/V & Pressure 묶음과 같은 올리브 계열 강조) */}
-                        <td className="py-1 px-1.5 text-center font-bold tabular-nums bg-[#EEF2D6]/70 group-hover:bg-[#E3EABD] border border-slate-400">
+                        <td className="py-1 px-1.5 text-center font-bold tabular-nums bg-[#E3F3EF] group-hover:bg-[#D3ECE6] border border-slate-400">
                           {renderActiveTVControl(r)}
                         </td>
                         <td className={`py-1 px-1 text-center text-slate-800 font-bold border border-slate-400${hc('pSet')}`}>
                           {fmtNum(r.tvPressureSet, 0)}
                         </td>
                         {/* Press Act: 소숫점 없이 정수 콤마 표시 */}
-                        <td className={`py-1 px-1 text-center text-[#556B0B] font-bold border border-slate-400${hc('pAct')}`}>
+                        <td className={`py-1 px-1 text-center text-[#0F766E] font-bold border border-slate-400${hc('pAct')}`}>
                           {fmtNum(r.tvPressure, 0)}
                         </td>
                         <td className={`py-1 px-1 text-center text-slate-800 font-bold border border-slate-400${hc('posSet')}`}>
                           {fmtNum(r.tvPositionSet, 0)}
                         </td>
-                        <td className={`py-1 px-1 text-center text-[#556B0B] font-bold border border-slate-400${hc('posAct')}`}>
+                        <td className={`py-1 px-1 text-center text-[#0F766E] font-bold border border-slate-400${hc('posAct')}`}>
                           {fmtNum(r.tvPosition, 1)}%
                         </td>
 
                         {/* 3. Matcher */}
-                        <td className={`py-1 px-1 text-center border border-slate-400 text-[#047857] font-bold${hc('load')}`}>
+                        <td className={`py-1 px-1 text-center border border-slate-400 text-[#4338CA] font-bold${hc('load')}`}>
                           {fmtNum(r.matcherLoad, 1)}
                         </td>
-                        <td className={`py-1 px-1 text-center border border-slate-400 text-[#047857] font-bold${hc('tune')}`}>
+                        <td className={`py-1 px-1 text-center border border-slate-400 text-[#4338CA] font-bold${hc('tune')}`}>
                           {fmtNum(r.matcherTune, 1)}
                         </td>
-                        <td className={`py-1 px-1 text-center border border-slate-400 text-[#047857] font-bold${hc('vpp')}`}>
+                        <td className={`py-1 px-1 text-center border border-slate-400 text-[#4338CA] font-bold${hc('vpp')}`}>
                           {fmtNum(r.matcherVpp, 0)}
                         </td>
-                        <td className={`py-1 px-1 text-center border border-slate-400 text-[#047857] font-bold${hc('irms')}`}>
+                        <td className={`py-1 px-1 text-center border border-slate-400 text-[#4338CA] font-bold${hc('irms')}`}>
                           {fmtNum(r.matcherIrms, 1)}
                         </td>
-                        <td className={`py-1 px-1 text-center font-bold text-[#047857] border border-slate-400${hc('vdc')}`}>
+                        <td className={`py-1 px-1 text-center font-bold text-[#4338CA] border border-slate-400${hc('vdc')}`}>
                           {fmtNum(r.matcherDCBias, 1)}
                         </td>
 
@@ -1146,7 +1131,7 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
                         <td className={`py-1 px-1 text-center font-bold text-[#1D4ED8] border border-slate-400${hc('fwdAct')}`}>
                           {fmtNum(r.rfForwardPowerAct, 0)}
                         </td>
-                        <td className={`py-1 px-1 text-center text-[#BE123C] font-bold border border-slate-400${hc('refl')}`}>
+                        <td className={`py-1 px-1 text-center text-[#1E40AF] font-bold border border-slate-400${hc('refl')}`}>
                           {fmtNum(r.rfReflectPower, 0)}
                         </td>
 
@@ -1162,7 +1147,7 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
                                   <span className="text-slate-400 font-normal text-[10px]">-</span>
                                 )}
                               </td>
-                              <td className={`py-1 px-1 text-center text-[#B91C1C] font-bold border border-slate-400${hc(`heat:${zone.id || zone.name}:act`)}`}>
+                              <td className={`py-1 px-1 text-center text-[#7C5E45] font-bold border border-slate-400${hc(`heat:${zone.id || zone.name}:act`)}`}>
                                 {actVal !== null && actVal !== undefined && !isNaN(actVal) && actVal > 0 ? (
                                   fmtNum(actVal, 1)
                                 ) : (

@@ -142,9 +142,9 @@ export const TABLE_COL_DATE_STYLE: React.CSSProperties = {
 // [방안 C] 삼성/SK하이닉스 엔지니어링 실무 엑셀런트 그리드 스타일 상수
 // 일관된 border-slate-400 테두리를 사용하여 모든 셀과 헤더에서 눈부심 없이 또렷한 엑셀 그리드를 제공합니다.
 export const TABLE_TH_NO_CLASS =
-  'text-[11px] font-bold font-sans py-1 px-0.5 text-center align-middle whitespace-nowrap border border-slate-400 bg-[#E2E8F0] text-[#1E293B]';
+  'text-[11px] font-bold font-sans py-1 px-0.5 text-center align-middle whitespace-nowrap border border-slate-400 bg-[#D3DAE3] text-[#1E293B]';
 export const TABLE_TH_RCP_CLASS =
-  'text-[11px] font-bold font-sans py-1 px-1 text-center align-middle truncate whitespace-nowrap border border-slate-400 bg-[#E2E8F0] text-[#1E293B]';
+  'text-[11px] font-bold font-sans py-1 px-1 text-center align-middle truncate whitespace-nowrap border border-slate-400 bg-[#D3DAE3] text-[#1E293B]';
 
 export const TABLE_TD_NO_CLASS =
   'text-[11px] font-bold font-sans py-1 px-0.5 text-center align-middle whitespace-nowrap border border-slate-400';
@@ -153,44 +153,19 @@ export const TABLE_TD_RCP_CLASS =
 export const TABLE_TD_DATA_CLASS =
   'text-[11px] font-bold text-slate-900 font-sans tabular-nums py-1 px-0.5 text-center align-middle whitespace-nowrap border border-slate-400';
 export const TABLE_TH_UNIT_CLASS =
-  'text-[10px] font-semibold font-sans py-[1px] px-0.5 text-center align-middle whitespace-nowrap border border-slate-400 bg-[#F8FAFC] text-[#64748B]';
+  'text-[10px] font-semibold font-sans py-[1px] px-0.5 text-center align-middle whitespace-nowrap border border-slate-400 bg-[#F1F4F8] text-[#475569]';
 
-// 표 머리 색 규칙 (방안 B · 계열 5색 고정)
-// - 맨 위 파트 이름 줄(TH1)에만 연한 계열 색 + 위쪽 3px 색 줄
-// - 세부 항목 줄(TH2)·단위 줄은 모두 회색 한 가지 → 표가 차분해짐
-// - 빨강·분홍은 머리에 쓰지 않음 (판정 전용)
-// - 머리 글자색은 진한 남색 한 가지
-const TH1_BASE = 'py-1 px-1 border border-slate-400 text-[#1E293B] font-bold text-[11px] font-sans align-middle';
-const TH2_BASE = 'py-0.5 px-0.5 border border-slate-400 bg-[#F4F6F9] text-[#1E293B] font-bold text-[11px] font-sans align-middle';
-
-// 공통 (No, RCP Name, Depo Step, Date, Depo. Time, 기본 정보) - 회색
-export const TINT_FIXED_TH1 = `${TH1_BASE} bg-[#E2E8F0]`;
-export const TINT_FIXED_TH2 = TH2_BASE;
-
-// RF·전기 (Power·Ramping·Reflect·RSD·RF Delay) - 파랑
-export const TINT_RF_TH1 = `${TH1_BASE} bg-[#E8F0FA] shadow-[inset_0_3px_0_#60A5FA]`;
-export const TINT_RF_TH2 = TH2_BASE;
-
-// 압력·기구 (Pres.·T/V·Spacing·Lift) - 청록 (압력과 Lift는 같은 계열)
-export const TINT_PRES_TH1 = `${TH1_BASE} bg-[#E2F3EF] shadow-[inset_0_3px_0_#14B8A6]`;
-export const TINT_PRES_TH2 = TH2_BASE;
-export const TINT_LIFT_TH1 = TINT_PRES_TH1;
-export const TINT_LIFT_TH2 = TH2_BASE;
-
-// Matcher (Load·Tune·R·X·Vpp·Irms·Vdc) - 남보라
-export const TINT_MATCHER_TH1 = `${TH1_BASE} bg-[#EDEBFA] shadow-[inset_0_3px_0_#818CF8]`;
-export const TINT_MATCHER_TH2 = TH2_BASE;
-
-// Gas (Gas MFC·Gas Delay) - 호박색
-export const TINT_GAS_TH1 = `${TH1_BASE} bg-[#FBF2DE] shadow-[inset_0_3px_0_#F59E0B]`;
-export const TINT_GAS_TH2 = TH2_BASE;
-
-// 온도 (Heater) - 회갈색
-export const TINT_HEAT_TH1 = `${TH1_BASE} bg-[#EFEAE4] shadow-[inset_0_3px_0_#A8927D]`;
-export const TINT_HEAT_TH2 = TH2_BASE;
-
-// 단위 줄 - 가장 옅은 회색
-export const TINT_UNIT_TH = 'py-[1px] px-0.5 border border-slate-400 bg-[#F8FAFC] text-[#64748B] font-semibold text-[10px] font-sans align-middle';
+// 표 머리 색 규칙: src/utils/tableTints.ts (원본 Log Data 탭과 공통)
+export {
+  TINT_FIXED_TH1, TINT_FIXED_TH2, TINT_RF_TH1, TINT_RF_TH2, TINT_PRES_TH1, TINT_PRES_TH2,
+  TINT_LIFT_TH1, TINT_LIFT_TH2, TINT_MATCHER_TH1, TINT_MATCHER_TH2, TINT_GAS_TH1, TINT_GAS_TH2,
+  TINT_HEAT_TH1, TINT_HEAT_TH2, TINT_UNIT_TH,
+} from '../utils/tableTints';
+import {
+  TINT_FIXED_TH1, TINT_FIXED_TH2, TINT_RF_TH1, TINT_RF_TH2, TINT_PRES_TH1, TINT_PRES_TH2,
+  TINT_LIFT_TH1, TINT_LIFT_TH2, TINT_MATCHER_TH1, TINT_MATCHER_TH2, TINT_GAS_TH1, TINT_GAS_TH2,
+  TINT_HEAT_TH1, TINT_HEAT_TH2, TINT_UNIT_TH,
+} from '../utils/tableTints';
 
 interface IntegratedDashboardProps {
   results: AnalysisFileResult[];
