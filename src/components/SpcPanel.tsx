@@ -225,7 +225,7 @@ const SpcChartView: React.FC<{
             width={plotW}
             height={Math.max(0, Math.min(padT + plotH, yOf(lcl)) - Math.max(padT, yOf(ucl)))}
             fill="#A7F3D0"
-            opacity={0.3}
+            opacity={0.5}
           />
         )}
         {/* 연속 규칙 구간: 위쪽 얇은 띠 */}
@@ -672,7 +672,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
             </div>
           ) : (
             charts.map(c => (
-              <div key={c.metric.id} data-spc-chart={c.metric.id} className="bg-white border border-slate-300 rounded-xl p-2 min-w-0">
+              <div key={c.metric.id} data-spc-chart={c.metric.id} className="bg-[#E9EEF4] border border-slate-300 rounded-xl p-2 min-w-0">
                 {/* 그래프 제목 */}
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-1 pb-1">
                   <span className="flex items-center gap-1.5 text-[12.5px] font-bold text-[#0F172A] whitespace-nowrap">
