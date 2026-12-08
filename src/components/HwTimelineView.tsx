@@ -36,14 +36,14 @@ interface LaneDef {
 }
 
 export const HW_COLORS: Record<string, { color: string; shape: Shape }> = {
-  Ar: { color: '#F59E0B', shape: 'circle' },
-  N2O: { color: '#8B5CF6', shape: 'circle' },
-  NH3: { color: '#16A34A', shape: 'circle' },
-  PN2: { color: '#64748B', shape: 'circle' },
-  H2: { color: '#EC4899', shape: 'circle' },
-  SiH4: { color: '#B45309', shape: 'circle' },
-  'T/V': { color: '#0D9488', shape: 'diamond' },
-  Power: { color: '#2563EB', shape: 'square' },
+  Ar: { color: '#6B7280', shape: 'circle' }, // 회색
+  N2O: { color: '#8B5CF6', shape: 'circle' }, // 보라
+  NH3: { color: '#EAB308', shape: 'circle' }, // 노랑
+  PN2: { color: '#0EA5E9', shape: 'circle' }, // 하늘
+  H2: { color: '#EC4899', shape: 'circle' }, // 분홍
+  SiH4: { color: '#16A34A', shape: 'circle' }, // 초록
+  'T/V': { color: '#92400E', shape: 'diamond' }, // 갈색
+  Power: { color: '#DC2626', shape: 'square' }, // 빨강
   '전환': { color: '#334155', shape: 'bar' },
 };
 
