@@ -1,4 +1,5 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
+import { displayRecipeName } from '../utils/recipeName';
 import { CopyImageButton } from './CopyImageButton';
 import {
   Zap,
@@ -1321,7 +1322,7 @@ export const SequenceGanttVisualizer: React.FC<SequenceGanttVisualizerProps> = (
             title={`${currentResult.processData.rcpName} · Run 선택: 왼쪽 공정 분석 매니저 또는 아래 표의 번호 칸`}
           >
             <span className="shrink-0 px-1 rounded bg-[#2563EB] text-white text-[9.5px] leading-[15px] tabular-nums">#{currentFileNo}</span>
-            <span className="truncate">{currentResult.processData.rcpName}</span>
+            <span className="truncate">{displayRecipeName(currentResult.processData.rcpName)}</span>
           </span>
           {/* 한 Log에 Depo가 여러 개일 때만: Depo 선택 칩 */}
           {siblingResults.length > 1 && (

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { displayRecipeName } from '../utils/recipeName';
 import { Check, ChevronDown, ChevronRight, Copy, ListChecks } from 'lucide-react';
 import { AnalysisFileResult, ParsedLogFile } from '../types/pecvd';
 import { useTheme } from '../context/ThemeContext';
@@ -384,7 +385,7 @@ export const SequenceCheckPanel: React.FC<{
     const rows: (string | number)[][] = [];
     reports.forEach(({ no, rcp, report }) => {
       if (!report) return;
-      const head = [no, rcp, onStepsText(report, 'sg'), onStepsText(report, 'bb'), ...KINDS.map(k => V_STYLE[report.summary[k]].label)];
+      const head = [no, displayRecipeName(rcp), onStepsText(report, 'sg'), onStepsText(report, 'bb'), ...KINDS.map(k => V_STYLE[report.summary[k]].label)];
       report.boundaries.forEach(b =>
         b.items.forEach(it => rows.push([...head, b.title, KIND_LABEL[it.kind], V_STYLE[it.verdict].label, it.text])),
       );
@@ -474,7 +475,7 @@ export const SequenceCheckPanel: React.FC<{
                       {report ? isOpen ? <ChevronDown className="w-3.5 h-3.5 inline" /> : <ChevronRight className="w-3.5 h-3.5 inline" /> : null}
                     </td>
                     <td className={`${td} text-center font-bold tabular-nums`}>{no}</td>
-                    <td className={`${td} font-bold text-[#0F172A] whitespace-nowrap`}>{rcp}</td>
+                    <td className={`${td} font-bold text-[#0F172A] whitespace-nowrap`} title={rcp}>{displayRecipeName(rcp)}</td>
                     {(['sg', 'bb'] as const).map(key => {
                       const g = report ? onSteps(report, key) : undefined;
                       const chip = key === 'sg' ? 'bg-[#CCFBF1] text-[#0F766E] border-[#5EEAD4]' : 'bg-[#EDE9FE] text-[#5B21B6] border-[#C4B5FD]';

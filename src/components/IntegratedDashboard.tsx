@@ -1,4 +1,5 @@
 import React, { useState, useRef, useMemo } from 'react';
+import { displayRecipeName } from '../utils/recipeName';
 import {
   Copy,
   Check,
@@ -804,7 +805,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
 
     return [
       p.no,
-      p.rcpName,
+      displayRecipeName(p.rcpName),
       p.step,
       formatYYYYMMDD(p.date),
       p.stepTimeSet !== null ? fmt(p.stepTimeSet, 1) : '-',
@@ -861,7 +862,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
     const { r: rVal, x: xVal } = getMatcherRX(m);
     return [
       m.no,
-      m.rcpName,
+      displayRecipeName(m.rcpName),
       m.rfReflectPowerMax !== null ? fmt(m.rfReflectPowerMax, 1) : '-',
       m.tvPositionAvg !== null ? `${fmt(m.tvPositionAvg, 1)}${m.tvPositionIsFullOpen ? ' (Full Open)' : ''}` : '-',
       (m.rsdPower !== null && m.rsdPower !== undefined)
@@ -929,7 +930,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
     const e = r.hwEndRF;
     return [
       s.no,
-      s.rcpName,
+      displayRecipeName(s.rcpName),
       hwTxt(s, 'depoStable_pyroAr', s.depoStable_pyroAr),
       hwTxt(s, 'depoStable_pyroN2O', s.depoStable_pyroN2O),
       hwTxt(s, 'depoStable_pyroNH3', s.depoStable_pyroNH3),
@@ -983,7 +984,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
   const ecRows = results.map(r => {
     const d = r.deviation;
     return [
-      d.no, d.rcpName,
+      d.no, displayRecipeName(d.rcpName),
       fmtInt(d.rfForward.min), fmtPct(d.rfForward.minDevPct), fmtInt(d.rfForward.max), fmtPct(d.rfForward.maxDevPct),
       fmtInt(d.matcherVpp.min), fmtInt(d.matcherVpp.max), fmtPct(d.matcherVpp.uniformityPct),
       fmtInt(d.matcherIrms.min), fmtInt(d.matcherIrms.max), fmtPct(d.matcherIrms.uniformityPct),
@@ -1036,7 +1037,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
     const d = r.delays;
     return [
       d.no,
-      d.rcpName,
+      displayRecipeName(d.rcpName),
       fmtSec(d.rfDelay, true),
       fmtSec(d.matcherDelay, true),
       fmtSec(d.gasDelay_oxyNF3, true),
@@ -1408,7 +1409,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                         </td>
                         <td style={getSelectedTdStyle(isSelected, false, false, TABLE_COL_RCP_STYLE)} className={TABLE_TD_RCP_CLASS} title={p.rcpName}>
                           <div className="flex items-center gap-1 justify-start text-left truncate px-0.5"><CompareBadge slot={slotOf(idx)} />
-                            <span className="truncate">{p.rcpName}</span>
+                            <span className="truncate">{displayRecipeName(p.rcpName)}</span>
                             {isMulti && (
                               <span className={`text-[9px] px-1 py-0.2 rounded ${theme.subRowBadge} font-mono font-medium shrink-0`}>
                                 {criteria.sih4 === 'exclude' ? (r.depoStepName && !r.depoStepName.startsWith('Step ') ? r.depoStepName : `Step ${p.step}`) : `Depo ${r.subIndex}`}
@@ -1630,7 +1631,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       </td>
                       <td style={getSelectedTdStyle(isSelected, false, false, TABLE_COL_RCP_STYLE)} className={TABLE_TD_RCP_CLASS} title={m.rcpName}>
                         <div className="flex items-center gap-1 justify-start text-left truncate px-0.5"><CompareBadge slot={slotOf(idx)} />
-                          <span className="truncate">{m.rcpName}</span>
+                          <span className="truncate">{displayRecipeName(m.rcpName)}</span>
                           {isMulti && (
                             <span className={`text-[9px] px-1 py-0.2 rounded ${theme.subRowBadge} font-mono font-medium shrink-0`}>
                               Depo {r.subIndex}
@@ -2115,7 +2116,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       </td>
                       <td style={getSelectedTdStyle(isSelected, false, false, TABLE_COL_RCP_STYLE)} className={TABLE_TD_RCP_CLASS} title={d.rcpName}>
                         <div className="flex items-center gap-1 justify-start text-left truncate px-0.5"><CompareBadge slot={slotOf(idx)} />
-                          <span className="truncate">{d.rcpName}</span>
+                          <span className="truncate">{displayRecipeName(d.rcpName)}</span>
                           {isMulti && (
                             <span className={`text-[9px] px-1 py-0.2 rounded ${theme.subRowBadge} font-mono font-medium shrink-0`}>
                               Depo {r.subIndex}
@@ -2508,7 +2509,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                         </td>
                         <td style={getSelectedTdStyle(isSelected, false, false, TABLE_COL_RCP_STYLE)} className={TABLE_TD_RCP_CLASS} title={s.rcpName}>
                           <div className="flex items-center gap-1 justify-start text-left truncate px-0.5"><CompareBadge slot={slotOf(idx)} />
-                            <span className="truncate">{s.rcpName}</span>
+                            <span className="truncate">{displayRecipeName(s.rcpName)}</span>
                             {isMulti && (
                               <span className={`text-[9px] px-1 py-0.2 rounded ${theme.subRowBadge} font-mono font-medium shrink-0`}>
                                 Depo {r.subIndex}
@@ -2697,7 +2698,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       </td>
                       <td style={getSelectedTdStyle(isSelected, false, false, TABLE_COL_RCP_STYLE)} className={TABLE_TD_RCP_CLASS} title={d.rcpName}>
                         <div className="flex items-center gap-1 justify-start text-left truncate px-0.5"><CompareBadge slot={slotOf(idx)} />
-                          <span className="truncate">{d.rcpName}</span>
+                          <span className="truncate">{displayRecipeName(d.rcpName)}</span>
                           {isMulti && (
                             <span className={`text-[9px] px-1 py-0.2 rounded ${theme.subRowBadge} font-mono font-medium shrink-0`}>
                               Depo {r.subIndex}

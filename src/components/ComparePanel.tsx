@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { displayRecipeName } from '../utils/recipeName';
 import { Check, ChevronDown, ChevronRight, Copy, Eye, GitCompareArrows, X } from 'lucide-react';
 import { useStoredState } from '../utils/trendStore';
 import { AnalysisFileResult } from '../types/pecvd';
@@ -73,7 +74,7 @@ export const CompareBar: React.FC<{
               <CompareBadge slot={slot} />
               <span className="font-bold text-[#0F172A] tabular-nums">#{r.displayNo}</span>
               <span className="font-semibold text-[#334155] max-w-[200px] truncate" title={r.processData?.rcpName || r.rcpName}>
-                {r.processData?.rcpName || r.rcpName}
+                {displayRecipeName(r.processData?.rcpName || r.rcpName)}
               </span>
               {multi && <span className="text-[10px] text-[#64748B]">Depo {r.subIndex}</span>}
               <button
@@ -213,7 +214,7 @@ export const CompareCard: React.FC<{
     const headers = [
       '구분',
       '항목',
-      ...runs.map((r, s) => `${COMPARE_LETTERS[s]} #${r.displayNo} ${r.processData?.rcpName || r.rcpName}`),
+      ...runs.map((r, s) => `${COMPARE_LETTERS[s]} #${r.displayNo} ${displayRecipeName(r.processData?.rcpName || r.rcpName)}`),
       ...runs.slice(1).map((_, s) => `Δ (${COMPARE_LETTERS[s + 1]}−A)`),
     ];
     // 숨긴 표의 항목은 빼고 복사
@@ -329,7 +330,7 @@ export const CompareCard: React.FC<{
           <span key={s} className="flex items-center gap-1.5 whitespace-nowrap">
             <CompareBadge slot={s} />
             <b className="text-[#0F172A] tabular-nums">#{r.displayNo}</b>
-            <span className="font-semibold text-[#334155]">{r.processData?.rcpName || r.rcpName}</span>
+            <span className="font-semibold text-[#334155]" title={r.processData?.rcpName || r.rcpName}>{displayRecipeName(r.processData?.rcpName || r.rcpName)}</span>
             {(r.totalDepoStepsInFile ?? 1) > 1 && <span className="text-[#64748B]">Depo {r.subIndex}</span>}
           </span>
         ))}

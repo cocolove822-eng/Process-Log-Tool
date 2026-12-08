@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
+import { displayRecipeName } from '../utils/recipeName';
 import { MANAGER_COLLAPSED_WIDTH, MANAGER_WIDTH } from './ManagerShell';
 import {
   FileSpreadsheet,
@@ -644,7 +645,7 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
                           data-run-name
                           className={`flex-1 min-w-0 truncate text-[10px] font-semibold tracking-[-0.02em] ${isSelected ? 'text-[#1D4ED8]' : 'text-[#0F172A]'}`}
                         >
-                          {rcpDisplay}
+                          {displayRecipeName(rcpDisplay)}
                         </span>
                         <span data-run-date className="w-[31px] shrink-0 text-right text-[9px] text-[#94A3B8] tabular-nums whitespace-nowrap">{dateDisplay}</span>
                         <button
