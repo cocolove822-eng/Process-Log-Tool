@@ -765,34 +765,58 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                         );
                       })()}
 
-                      {c.segments.length > 0 && (
-                        <div data-spc-violations className="rounded-lg border border-slate-300 overflow-hidden">
-                          <div className="px-1.5 py-1 bg-[#D5DCE5] text-[10px] font-bold text-[#475569] border-b border-slate-300">판정</div>
-                          <ul className="px-1.5 py-1 space-y-1">
-                            {c.segments.slice(0, 8).map((sg, i) => {
-                              const a = c.points[sg.from].run.result.displayNo;
-                              const b = c.points[sg.to].run.result.displayNo;
-                              const where = sg.from === sg.to ? `#${a}` : `#${a} ~ #${b}`;
-                              const what =
-                                sg.rule === 'beyond'
-                                  ? `${sg.dir === 'up' ? 'UCL 초과' : 'LCL 미만'} (${fmtSpc(c.points[sg.from].value, c.metric.digits)} ${c.metric.unit})`
-                                  : sg.rule === 'side'
-                                    ? `${SPC_RUN_LENGTH}점 이상 연속 평균 ${sg.dir === 'up' ? '위' : '아래'}`
-                                    : `${SPC_RUN_LENGTH}점 이상 연속 ${sg.dir === 'up' ? '상승' : '하강'}`;
-                              return (
-                                <li key={i} className="flex items-start gap-1.5">
-                                  <span className="w-2 h-2 rounded-full shrink-0 mt-[3px]" style={{ backgroundColor: RULE_COLOR[sg.rule] }} />
-                                  <span className="min-w-0">
-                                    <b className="text-[#0F172A] tabular-nums whitespace-nowrap">{where}</b>
-                                    <span className="block text-[#64748B] leading-tight">{what}</span>
-                                  </span>
-                                </li>
-                              );
-                            })}
-                            {c.segments.length > 8 && <li className="text-[#94A3B8] pl-3.5">외 {c.segments.length - 8}건 (데이터 복사로 전체 확인)</li>}
-                          </ul>
-                        </div>
-                      )}
+                      {c.segments.length > 0 && (() => {
+                        const MAX_CHIPS = 4;
+                        const items = c.segments.map(sg => {
+                          const a = c.points[sg.from].run.result.displayNo;
+                          const b = c.points[sg.to].run.result.displayNo;
+                          const where = sg.from === sg.to ? `#${a}` : `#${a}~#${b}`;
+                          const v = fmtSpc(c.points[sg.from].value, c.metric.digits);
+                          const short =
+                            sg.rule === 'beyond'
+                              ? `${sg.dir === 'up' ? 'UCL↑' : 'LCL↓'} ${v}`
+                              : sg.rule === 'side'
+                                ? `한쪽${sg.dir === 'up' ? '↑' : '↓'}`
+                                : `연속${sg.dir === 'up' ? '↑' : '↓'}`;
+                          const full =
+                            sg.rule === 'beyond'
+                              ? `${where} ${sg.dir === 'up' ? 'UCL 초과' : 'LCL 미만'} (${v} ${c.metric.unit})`
+                              : sg.rule === 'side'
+                                ? `${where} ${SPC_RUN_LENGTH}점 이상 연속 평균 ${sg.dir === 'up' ? '위' : '아래'}`
+                                : `${where} ${SPC_RUN_LENGTH}점 이상 연속 ${sg.dir === 'up' ? '상승' : '하강'}`;
+                          return { sg, where, short, full };
+                        });
+                        const shown = items.length > MAX_CHIPS ? items.slice(0, MAX_CHIPS - 1) : items;
+                        const rest = items.slice(shown.length);
+                        return (
+                          <div data-spc-violations className="flex flex-wrap items-center gap-1">
+                            {shown.map((it, i) => (
+                              <button
+                                key={i}
+                                type="button"
+                                data-spc-chip={it.sg.rule}
+                                title={`${it.full}\n(누르면 해당 Run 선택)`}
+                                onClick={() => pick(c.points[it.sg.from].run.resultIdx)}
+                                className="inline-flex items-center gap-1 h-[18px] px-1.5 rounded-full border bg-white text-[9.5px] leading-none whitespace-nowrap hover:brightness-95 cursor-pointer"
+                                style={{ borderColor: RULE_COLOR[it.sg.rule] + '66' }}
+                              >
+                                <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: RULE_COLOR[it.sg.rule] }} />
+                                <b className="text-[#0F172A] tabular-nums">{it.where}</b>
+                                <span className="font-semibold" style={{ color: RULE_COLOR[it.sg.rule] }}>{it.short}</span>
+                              </button>
+                            ))}
+                            {rest.length > 0 && (
+                              <span
+                                data-spc-chip-more
+                                title={rest.map(r => r.full).join('\n')}
+                                className="inline-flex items-center h-[18px] px-1.5 rounded-full border border-slate-300 bg-[#F1F4F8] text-[9.5px] font-bold text-[#475569] leading-none whitespace-nowrap cursor-help"
+                              >
+                                +{rest.length}건
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 ) : (
