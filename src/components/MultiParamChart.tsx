@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CopyImageButton } from './CopyImageButton';
 import { ExcelSaveButton } from './ExcelSaveButton';
 import { axisFormat, niceAxis, XChartSpec } from '../utils/excelChart';
-import { Check, ChevronDown, ChevronRight, Copy, Layers, RefreshCw, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Copy, RefreshCw, X } from 'lucide-react';
 import { useStoredState } from '../utils/trendStore';
 import { copyTableToClipboard } from '../utils/exportUtils';
 
@@ -101,7 +101,7 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
   const [draft, setDraft] = useState<[number, number] | null>(null);
   const [copied, setCopied] = useState(false);
   // 접기/펼치기 (기본: 접힘, 탭을 다녀와도 유지)
-  const [collapsed, setCollapsed] = useStoredState<boolean>('trend.multiCollapsed', true);
+  const [collapsed, setCollapsed] = useStoredState<boolean>('trend.multiCollapsed', false);
   const dragRef = useRef<{ mode: 'pan' | 'range'; x0: number; t0: number; view: [number, number] } | null>(null);
 
   // 전체 시간 범위
@@ -409,8 +409,6 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
         >
           {collapsed ? <ChevronRight className="w-4 h-4 text-[#7C3AED]" /> : <ChevronDown className="w-4 h-4 text-[#7C3AED]" />}
           <span data-tone-mark="a" title="Ⓐ Run 상세 분석 그래프" className="inline-flex w-4 h-4 rounded-full bg-[#7C3AED] text-white text-[9.5px] font-bold items-center justify-center">A</span>
-          <Layers className="w-4 h-4 text-[#7C3AED]" />
-          통합 그래프
           <span className="px-1.5 py-[1px] rounded border border-[#C4B5FD] bg-white text-[10px] font-semibold text-[#6D28D9]">{collapsed ? '펼치기' : '접기'}</span>
         </button>
         <span className="px-2 py-0.5 rounded-md bg-white border border-[#C4B5FD] text-[11px] font-bold text-[#5B21B6] whitespace-nowrap">{runLabel}</span>
@@ -420,7 +418,6 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
               <span className="w-3.5 h-[3px] rounded" style={{ backgroundColor: s.color }} />
               {s.name}
               <span className="text-[10px] text-[#94A3B8]">[{s.unit}]</span>
-              <span className={`text-[9.5px] px-1 rounded font-bold ${s.side === 'L' ? 'bg-slate-100 text-[#475569]' : 'bg-[#EDE9FE] text-[#6D28D9]'}`}>{s.side === 'L' ? '좌' : '우'}</span>
             </span>
           ))}
         </div>
