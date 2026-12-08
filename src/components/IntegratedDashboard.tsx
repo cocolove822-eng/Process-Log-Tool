@@ -142,9 +142,9 @@ export const TABLE_COL_DATE_STYLE: React.CSSProperties = {
 // [방안 C] 삼성/SK하이닉스 엔지니어링 실무 엑셀런트 그리드 스타일 상수
 // 일관된 border-slate-400 테두리를 사용하여 모든 셀과 헤더에서 눈부심 없이 또렷한 엑셀 그리드를 제공합니다.
 export const TABLE_TH_NO_CLASS =
-  'text-[11px] font-bold font-sans py-1 px-0.5 text-center align-middle whitespace-nowrap border border-slate-400 bg-[#CBD5E1] text-[#0F172A]';
+  'text-[11px] font-bold font-sans py-1 px-0.5 text-center align-middle whitespace-nowrap border border-slate-400 bg-[#E2E8F0] text-[#1E293B]';
 export const TABLE_TH_RCP_CLASS =
-  'text-[11px] font-bold font-sans py-1 px-1 text-center align-middle truncate whitespace-nowrap border border-slate-400 bg-[#CBD5E1] text-[#0F172A]';
+  'text-[11px] font-bold font-sans py-1 px-1 text-center align-middle truncate whitespace-nowrap border border-slate-400 bg-[#E2E8F0] text-[#1E293B]';
 
 export const TABLE_TD_NO_CLASS =
   'text-[11px] font-bold font-sans py-1 px-0.5 text-center align-middle whitespace-nowrap border border-slate-400';
@@ -153,38 +153,44 @@ export const TABLE_TD_RCP_CLASS =
 export const TABLE_TD_DATA_CLASS =
   'text-[11px] font-bold text-slate-900 font-sans tabular-nums py-1 px-0.5 text-center align-middle whitespace-nowrap border border-slate-400';
 export const TABLE_TH_UNIT_CLASS =
-  'text-[10px] font-semibold font-sans py-[1px] px-0.5 text-center align-middle whitespace-nowrap border border-slate-400 bg-[#E2E8F0] text-[#334155]';
+  'text-[10px] font-semibold font-sans py-[1px] px-0.5 text-center align-middle whitespace-nowrap border border-slate-400 bg-[#F8FAFC] text-[#64748B]';
 
-// 1) 고정/일반 (No, RCP Name, Depo Step, Date, Depo. Time, 기본 정보) - 뉴트럴 쿨 슬레이트
-export const TINT_FIXED_TH1 = 'py-1 px-1 border border-slate-400 bg-[#CBD5E1] text-[#0F172A] font-bold text-[11px] font-sans align-middle';
-export const TINT_FIXED_TH2 = 'py-0.5 px-0.5 border border-slate-400 bg-[#DDE3EA] text-[#0F172A] font-bold text-[11px] font-sans align-middle';
+// 표 머리 색 규칙 (방안 B · 계열 5색 고정)
+// - 맨 위 파트 이름 줄(TH1)에만 연한 계열 색 + 위쪽 3px 색 줄
+// - 세부 항목 줄(TH2)·단위 줄은 모두 회색 한 가지 → 표가 차분해짐
+// - 빨강·분홍은 머리에 쓰지 않음 (판정 전용)
+// - 머리 글자색은 진한 남색 한 가지
+const TH1_BASE = 'py-1 px-1 border border-slate-400 text-[#1E293B] font-bold text-[11px] font-sans align-middle';
+const TH2_BASE = 'py-0.5 px-0.5 border border-slate-400 bg-[#F4F6F9] text-[#1E293B] font-bold text-[11px] font-sans align-middle';
 
-// 2) RF Power 계통 (Power·RSD·Max Ref.·RF Delay) - 아이스 블루 틴트 (음영 밝기 조절로 또렷한 대비)
-export const TINT_RF_TH1 = 'py-1 px-1 border border-slate-400 bg-[#C2D7EF] text-[#1E3A8A] font-bold text-[11px] font-sans align-middle';
-export const TINT_RF_TH2 = 'py-0.5 px-0.5 border border-slate-400 bg-[#D7E5F4] text-[#1E3A8A] font-bold text-[11px] font-sans align-middle';
+// 공통 (No, RCP Name, Depo Step, Date, Depo. Time, 기본 정보) - 회색
+export const TINT_FIXED_TH1 = `${TH1_BASE} bg-[#E2E8F0]`;
+export const TINT_FIXED_TH2 = TH2_BASE;
 
-// 3) Pressure & Throttle Valve (Pres.·T/V Pos.) 계통 - 연두·올리브 틴트 (원본 로그 탭과 동일)
-export const TINT_PRES_TH1 = 'py-1 px-1 border border-slate-400 bg-[#DCE3B0] text-[#4D5A0E] font-bold text-[11px] font-sans align-middle';
-export const TINT_PRES_TH2 = 'py-0.5 px-0.5 border border-slate-400 bg-[#EAEFCC] text-[#4D5A0E] font-bold text-[11px] font-sans align-middle';
+// RF·전기 (Power·Ramping·Reflect·RSD·RF Delay) - 파랑
+export const TINT_RF_TH1 = `${TH1_BASE} bg-[#E8F0FA] shadow-[inset_0_3px_0_#60A5FA]`;
+export const TINT_RF_TH2 = TH2_BASE;
 
-// 3-1) Lift / Spacing 계통 - 연보라 틴트 (원본 로그 탭 Lift Spacing과 동일)
-export const TINT_LIFT_TH1 = 'py-1 px-1 border border-slate-400 bg-[#D9D7F1] text-[#3730A3] font-bold text-[11px] font-sans align-middle';
-export const TINT_LIFT_TH2 = 'py-0.5 px-0.5 border border-slate-400 bg-[#EAE8F8] text-[#3730A3] font-bold text-[11px] font-sans align-middle';
+// 압력·기구 (Pres.·T/V·Spacing·Lift) - 청록 (압력과 Lift는 같은 계열)
+export const TINT_PRES_TH1 = `${TH1_BASE} bg-[#E2F3EF] shadow-[inset_0_3px_0_#14B8A6]`;
+export const TINT_PRES_TH2 = TH2_BASE;
+export const TINT_LIFT_TH1 = TINT_PRES_TH1;
+export const TINT_LIFT_TH2 = TH2_BASE;
 
-// 3-2) Matcher 계통 (Load·Tune·R·X·Vpp·Irms·Vdc) - 민트 틴트 (원본 로그 탭 Matcher Parameter와 동일)
-export const TINT_MATCHER_TH1 = 'py-1 px-1 border border-slate-400 bg-[#C1E2D4] text-[#065F46] font-bold text-[11px] font-sans align-middle';
-export const TINT_MATCHER_TH2 = 'py-0.5 px-0.5 border border-slate-400 bg-[#D8EDE4] text-[#065F46] font-bold text-[11px] font-sans align-middle';
+// Matcher (Load·Tune·R·X·Vpp·Irms·Vdc) - 남보라
+export const TINT_MATCHER_TH1 = `${TH1_BASE} bg-[#EDEBFA] shadow-[inset_0_3px_0_#818CF8]`;
+export const TINT_MATCHER_TH2 = TH2_BASE;
 
-// 4) Gas MFC 계통 - 앰버/샌드 틴트
-export const TINT_GAS_TH1 = 'py-1 px-1 border border-slate-400 bg-[#EEDBB8] text-[#78350F] font-bold text-[11px] font-sans align-middle';
-export const TINT_GAS_TH2 = 'py-0.5 px-0.5 border border-slate-400 bg-[#F4E7CE] text-[#78350F] font-bold text-[11px] font-sans align-middle';
+// Gas (Gas MFC·Gas Delay) - 호박색
+export const TINT_GAS_TH1 = `${TH1_BASE} bg-[#FBF2DE] shadow-[inset_0_3px_0_#F59E0B]`;
+export const TINT_GAS_TH2 = TH2_BASE;
 
-// 5) Wall Heater 계통 - 로즈 틴트
-export const TINT_HEAT_TH1 = 'py-1 px-1 border border-slate-400 bg-[#F2CCD1] text-[#881337] font-bold text-[11px] font-sans align-middle';
-export const TINT_HEAT_TH2 = 'py-0.5 px-0.5 border border-slate-400 bg-[#F7DEE2] text-[#881337] font-bold text-[11px] font-sans align-middle';
+// 온도 (Heater) - 회갈색
+export const TINT_HEAT_TH1 = `${TH1_BASE} bg-[#EFEAE4] shadow-[inset_0_3px_0_#A8927D]`;
+export const TINT_HEAT_TH2 = TH2_BASE;
 
-// 6) 단위 Row (Tier 3) - 정밀 엑셀 그리드 뉴트럴
-export const TINT_UNIT_TH = 'py-[1px] px-0.5 border border-slate-400 bg-[#E2E8F0] text-[#334155] font-semibold text-[10px] font-sans align-middle';
+// 단위 줄 - 가장 옅은 회색
+export const TINT_UNIT_TH = 'py-[1px] px-0.5 border border-slate-400 bg-[#F8FAFC] text-[#64748B] font-semibold text-[10px] font-sans align-middle';
 
 interface IntegratedDashboardProps {
   results: AnalysisFileResult[];
@@ -2333,7 +2339,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   <col style={TABLE_COL_RCP_STYLE} />
                   {/* 나머지 26개 열 전부 균등 분할 */}
                   {Array.from({ length: 26 }).map((_, idx) => (
-                    <col key={idx} style={{ width: `${100 / 26}%`, minWidth: '44px' }} />
+                    <col key={idx} style={{ width: `${100 / 26}%`, minWidth: '44px', ...(idx === 12 ? { borderLeft: '3px solid #475569' } : {}) }} />
                   ))}
                 </colgroup>
                 <thead className="sticky top-0 z-30 border-b border-slate-400 text-[11px] font-bold font-sans">
@@ -2342,12 +2348,12 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     <th colSpan={2} style={{ width: '185px' }} className={TINT_FIXED_TH1}>
                       기본 정보
                     </th>
-                    <th colSpan={12} className={TINT_RF_TH1}>
-                      <div className="text-[11px] font-bold font-sans tracking-tight text-[#1E3A8A]">H/W Control Start 시점 <span className="text-[10px] text-[#475569] font-normal">(sec)</span></div>
+                    <th colSpan={12} className={TINT_FIXED_TH1}>
+                      <div className="text-[11px] font-bold font-sans tracking-tight text-[#1E293B]"><span className="inline-block mr-1 px-1.5 rounded bg-[#475569] text-white text-[10px] tracking-wide">START ▸</span>H/W Control Start 시점 <span className="text-[10px] text-[#475569] font-normal">(sec)</span></div>
                       <div className="text-[10px] text-[#475569] font-medium font-sans tracking-tight">(0.0sec = Step 시작)</div>
                     </th>
-                    <th colSpan={14} className={TINT_HEAT_TH1}>
-                      <div className="text-[11px] font-bold font-sans tracking-tight text-[#9F1239]">H/W Control End 시점 <span className="text-[10px] text-[#475569] font-normal">(sec)</span></div>
+                    <th colSpan={14} className={TINT_FIXED_TH1}>
+                      <div className="text-[11px] font-bold font-sans tracking-tight text-[#1E293B]"><span className="inline-block mr-1 px-1.5 rounded bg-[#475569] text-white text-[10px] tracking-wide">END ▸</span>H/W Control End 시점 <span className="text-[10px] text-[#475569] font-normal">(sec)</span></div>
                       <div className="text-[10px] text-[#475569] font-medium font-sans tracking-tight">
                         (0.0sec = RF Power Off(RF On 신호){results.some(r => isBbEndRow(r.hwEndRF)) ? ' · BB 행은 Step 전환 시점' : ''} · Step 전환 = RF Off 후 다음 Step까지)
                       </div>
@@ -2359,53 +2365,53 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     <th rowSpan={3} style={TABLE_COL_NO_STYLE} className={TABLE_TH_NO_CLASS}>No.</th>
                     <th rowSpan={3} style={TABLE_COL_RCP_STYLE} className={TABLE_TH_RCP_CLASS}>RCP Name</th>
                     {/* Start: Depo. Stable (7 cols) */}
-                    <th colSpan={7} className={TINT_RF_TH1}>Depo. Stable</th>
+                    <th colSpan={7} className={TINT_FIXED_TH1}>Depo. Stable</th>
                     {/* Start: Depo. Power (1 col) */}
-                    <th colSpan={1} className={TINT_RF_TH1}>Depo.</th>
+                    <th colSpan={1} className={TINT_FIXED_TH1}>Depo.</th>
                     {/* Start: PL Stable (3 cols) */}
-                    <th colSpan={3} className={TINT_RF_TH1}>PL Stable</th>
+                    <th colSpan={3} className={TINT_FIXED_TH1}>PL Stable</th>
                     {/* Start: PL Power (1 col) */}
-                    <th colSpan={1} className={TINT_RF_TH1}>PL Step</th>
+                    <th colSpan={1} className={TINT_FIXED_TH1}>PL Step</th>
                     {/* End: Depo. (8 cols) */}
-                    <th colSpan={9} className={TINT_HEAT_TH1}>Depo. Step</th>
+                    <th colSpan={9} className={TINT_FIXED_TH1}>Depo. Step</th>
                     {/* End: PL (5 cols) */}
-                    <th colSpan={5} className={TINT_HEAT_TH1}>PL Step</th>
+                    <th colSpan={5} className={TINT_FIXED_TH1}>PL Step</th>
                   </tr>
 
                   {/* Tier 2 Header - Subtle Parameter Sub-headers */}
                   <tr className="border-b border-slate-400 text-[11px] font-sans font-semibold text-[#1E293B]">
                     {/* Start Depo. Stable */}
-                    <th className={TINT_RF_TH2}>{getAlias('ar', 'Ar')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('n2o', 'N2O')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('nh3', 'NH3')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('pn2', 'PN2')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('h2', 'H2')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('sih4', 'SiH4')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('tv_mode', 'T/V')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('ar', 'Ar')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('n2o', 'N2O')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('nh3', 'NH3')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('pn2', 'PN2')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('h2', 'H2')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('sih4', 'SiH4')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('tv_mode', 'T/V')}</th>
                     {/* Start Depo. Power */}
-                    <th className={`${TINT_RF_TH2} font-bold text-[#1E3A8A]`}>{getAlias('rf_power', 'Power')}</th>
+                    <th className={`${TINT_FIXED_TH2} font-bold`}>{getAlias('rf_power', 'Power')}</th>
                     {/* Start PL Stable */}
-                    <th className={TINT_RF_TH2}>{getAlias('ar', 'Ar')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('h2', 'H2')}</th>
-                    <th className={TINT_RF_TH2}>{getAlias('tv_mode', 'T/V')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('ar', 'Ar')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('h2', 'H2')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('tv_mode', 'T/V')}</th>
                     {/* Start PL Power */}
-                    <th className={`${TINT_RF_TH2} font-bold text-[#1E3A8A]`}>{getAlias('rf_power', 'Power')}</th>
+                    <th className={`${TINT_FIXED_TH2} font-bold`}>{getAlias('rf_power', 'Power')}</th>
                     {/* End Depo. */}
-                    <th className={`${TINT_HEAT_TH2} font-bold text-[#9F1239]`}>{getAlias('rf_power', 'Power')}</th>
-                    <th className={`${TINT_HEAT_TH2} leading-tight`} data-hw-offstep title="RF Off(0.0초) 후 다음 Step으로 넘어가기까지 걸린 시간">Step<br />전환</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('tv_mode', 'T/V')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('sih4', 'SiH4')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('ar', 'Ar')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('n2o', 'N2O')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('nh3', 'NH3')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('pn2', 'PN2')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('h2', 'H2')}</th>
+                    <th className={`${TINT_FIXED_TH2} font-bold`}>{getAlias('rf_power', 'Power')}</th>
+                    <th className={`${TINT_FIXED_TH2} leading-tight`} data-hw-offstep title="RF Off(0.0초) 후 다음 Step으로 넘어가기까지 걸린 시간">Step<br />전환</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('tv_mode', 'T/V')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('sih4', 'SiH4')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('ar', 'Ar')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('n2o', 'N2O')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('nh3', 'NH3')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('pn2', 'PN2')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('h2', 'H2')}</th>
                     {/* End PL */}
-                    <th className={`${TINT_HEAT_TH2} font-bold text-[#9F1239]`}>{getAlias('rf_power', 'Power')}</th>
-                    <th className={`${TINT_HEAT_TH2} leading-tight`} data-hw-offstep title="RF Off(0.0초) 후 다음 Step으로 넘어가기까지 걸린 시간">Step<br />전환</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('tv_mode', 'T/V')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('ar', 'Ar')}</th>
-                    <th className={TINT_HEAT_TH2}>{getAlias('h2', 'H2')}</th>
+                    <th className={`${TINT_FIXED_TH2} font-bold`}>{getAlias('rf_power', 'Power')}</th>
+                    <th className={`${TINT_FIXED_TH2} leading-tight`} data-hw-offstep title="RF Off(0.0초) 후 다음 Step으로 넘어가기까지 걸린 시간">Step<br />전환</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('tv_mode', 'T/V')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('ar', 'Ar')}</th>
+                    <th className={TINT_FIXED_TH2}>{getAlias('h2', 'H2')}</th>
                   </tr>
 
                   {/* Tier 3 Header with Units */}
