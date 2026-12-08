@@ -719,7 +719,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                         );
                         return cols === 3 ? (
                           /* 3열: 그래프 아래 한 줄 (UCL | CL | LCL) */
-                          <div data-spc-limits className="grid grid-cols-3 rounded-md border border-slate-200 overflow-hidden divide-x divide-slate-200">
+                          <div data-spc-limits className="grid grid-cols-3 rounded-md border border-slate-400 overflow-hidden divide-x divide-slate-400">
                             {lims.map(l => (
                               <div key={l.key} data-spc-limit={l.key} title={l.tip} className="px-1.5 py-[3px] min-w-0">
                                 <div className="flex items-center justify-center gap-1 leading-tight">
@@ -736,7 +736,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                           </div>
                         ) : (
                           /* 1·2열: 그래프 오른쪽 좁은 표 */
-                          <table data-spc-limits className="w-full border-collapse rounded-md overflow-hidden">
+                          <table data-spc-limits className="w-full border-collapse overflow-hidden border border-slate-400">
                             <thead>
                               <tr className="bg-[#D5DCE5] text-[#475569] text-[9.5px]">
                                 <th className="text-center font-bold px-1 py-[2px]">관리선</th>
@@ -745,7 +745,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                             </thead>
                             <tbody>
                               {lims.map(l => (
-                                <tr key={l.key} data-spc-limit={l.key} title={l.tip} className="border-b border-slate-200 last:border-b-0">
+                                <tr key={l.key} data-spc-limit={l.key} title={l.tip} className="border-b border-slate-400 last:border-b-0">
                                   <td className="px-1 py-[2px] align-top">
                                     <div className="flex items-center justify-center gap-1 whitespace-nowrap leading-tight">
                                       {swatch(l)}
@@ -766,8 +766,8 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                       })()}
 
                       {c.segments.length > 0 && (
-                        <div data-spc-violations className="rounded-lg border border-slate-200 overflow-hidden">
-                          <div className="px-1.5 py-1 bg-[#D5DCE5] text-[10px] font-bold text-[#475569] border-b border-slate-200">판정</div>
+                        <div data-spc-violations className="rounded-lg border border-slate-400 overflow-hidden">
+                          <div className="px-1.5 py-1 bg-[#D5DCE5] text-[10px] font-bold text-[#475569] border-b border-slate-400">판정</div>
                           <ul className="px-1.5 py-1 space-y-1">
                             {c.segments.slice(0, 8).map((sg, i) => {
                               const a = c.points[sg.from].run.result.displayNo;
