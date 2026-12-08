@@ -10,6 +10,7 @@
  *   2) (사용 안 함) 7점 연속 한쪽: 7개 이상 연속으로 CL 위(또는 아래)
  *   3) 7점 연속 상승·하강: 7개 이상 연속으로 계속 커짐(또는 계속 작아짐) — 같은 값은 연속을 끊음
  */
+import { displayRecipeName } from './recipeName';
 import { AnalysisFileResult, ParsedLogFile, ProcessDataSetRow } from '../types/pecvd';
 
 export type SpcRule = 'beyond' | 'side' | 'trend';
@@ -189,7 +190,7 @@ export const buildSpcRuns = (results: AnalysisFileResult[], files: ParsedLogFile
       startMs,
       startLabel: startMs !== null ? fmtMs(startMs) : r.date || '',
       groupKey: `${rcp}\u0000${layer}\u0000${condKeyOf(cond)}`,
-      groupLabel: `${rcp} · ${layer}`,
+      groupLabel: `${displayRecipeName(rcp)} · ${layer}`,
       layer,
       cond,
     } as SpcRun;

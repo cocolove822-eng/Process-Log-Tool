@@ -3,6 +3,7 @@ import { Activity, Check, Copy, Info, Plus, X } from 'lucide-react';
 import { AnalysisFileResult, ParsedLogFile } from '../types/pecvd';
 import { useTheme } from '../context/ThemeContext';
 import { useStoredState } from '../utils/trendStore';
+import { displayRecipeName } from '../utils/recipeName';
 import { copyTableToClipboard } from '../utils/exportUtils';
 import {
   buildSpcGroups,
@@ -312,7 +313,7 @@ const SpcChartView: React.FC<{
           }}
         >
           <div className="font-bold text-[#0F172A]">
-            #{hp.run.result.displayNo} {hp.run.result.processData?.rcpName || hp.run.result.rcpName}
+            #{hp.run.result.displayNo} {displayRecipeName(hp.run.result.processData?.rcpName || hp.run.result.rcpName || "")}
           </div>
           <div className="text-[#64748B]">{hp.run.startLabel}</div>
           <div className="font-bold text-[#0F172A] tabular-nums">
@@ -423,7 +424,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
         .join(' · ');
       return [
         run.result.displayNo,
-        run.result.processData?.rcpName || run.result.rcpName,
+        displayRecipeName(run.result.processData?.rcpName || run.result.rcpName || ""),
         run.layer,
         run.startLabel,
         ...charts.map(c => readMetric(c.metric, run.result)),
