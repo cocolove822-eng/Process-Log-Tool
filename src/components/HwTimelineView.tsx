@@ -185,6 +185,9 @@ export const HwTimelineLegend: React.FC = () => (
       <span className="inline-flex w-3 justify-center"><Marker shape="circle" color="#64748B" alarm size={8} /></span>
       <span>빨간 테두리 = 주의·경보 · 동작 순서 위반</span>
     </span>
+    <span data-hw-zoom-hint className="ml-auto inline-flex items-center gap-1 whitespace-nowrap px-1.5 py-[1px] rounded border border-slate-300 bg-white text-[#334155]">
+      🔍 <b>Ctrl + 휠</b> 확대·축소 · <b>드래그</b> 좌우 이동 · <b>더블클릭</b> 원래대로
+    </span>
   </div>
 );
 
@@ -317,9 +320,98 @@ export const HwTimelineView: React.FC<Props> = ({
     });
 
   const totalW = lanes.reduce((s, l) => s + l.weight, 0);
+  // ── 열별 확대·축소 (Ctrl + 휠) · 드래그 이동 · 더블클릭 원래대로
+  const [zoom, setZoom] = React.useState<Record<string, { lo: number; hi: number }>>({});
+  const axis = (l: LaneDef) => {
+    const base = ranges[l.key];
+    const z = zoom[l.key];
+    if (!z) return { ...base, zoomed: 1 };
+    const span = z.hi - z.lo;
+    const step = niceStep(span);
+    const ticks: number[] = [];
+    for (let t = Math.ceil(z.lo / step - 1e-9) * step; t <= z.hi + 1e-9; t += step) ticks.push(Math.round(t * 1000) / 1000);
+    return { lo: z.lo, hi: z.hi, step, ticks, zoomed: (base.hi - base.lo) / span };
+  };
   const pct = (l: LaneDef, v: number) => {
-    const r = ranges[l.key];
+    const r = axis(l);
     return 4 + ((v - r.lo) / (r.hi - r.lo)) * 92; // 양끝 4% 여백
+  };
+  const inView = (l: LaneDef, v: number) => {
+    const x = pct(l, v);
+    return x >= 0 && x <= 100;
+  };
+  const laneOf = (key: string) => lanes.find(l => l.key === key);
+  /** 화면 x(px) → 해당 열의 시간 값 */
+  const valueAt = (l: LaneDef, el: HTMLElement, clientX: number) => {
+    const rect = el.getBoundingClientRect();
+    const r = axis(l);
+    const f = ((clientX - rect.left) / rect.width) * 100;
+    return r.lo + ((f - 4) / 92) * (r.hi - r.lo);
+  };
+  const setLaneView = (key: string, lo: number, hi: number) => {
+    const base = ranges[key];
+    const baseSpan = base.hi - base.lo;
+    let span = Math.max(0.2, Math.min(hi - lo, baseSpan));
+    if (span >= baseSpan - 1e-9) {
+      setZoom(z => {
+        const n = { ...z };
+        delete n[key];
+        return n;
+      });
+      return;
+    }
+    let nlo = Math.max(base.lo, Math.min(lo, base.hi - span));
+    span = Math.min(span, base.hi - nlo);
+    setZoom(z => ({ ...z, [key]: { lo: nlo, hi: nlo + span } }));
+  };
+  const tableRef = React.useRef<HTMLTableElement>(null);
+  const axisRef = React.useRef(axis);
+  axisRef.current = axis;
+  const viewRef = React.useRef({ valueAt, setLaneView, laneOf });
+  viewRef.current = { valueAt, setLaneView, laneOf };
+  // 휠은 passive가 아니어야 기본 동작(페이지 확대)을 막을 수 있음 → 직접 등록
+  React.useEffect(() => {
+    const el = tableRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const cell = (e.target as HTMLElement).closest('[data-lane]') as HTMLElement | null;
+      if (!cell) return;
+      const l = viewRef.current.laneOf(cell.dataset.lane || '');
+      if (!l) return;
+      e.preventDefault();
+      const r = axisRef.current(l);
+      const v = viewRef.current.valueAt(l, cell, e.clientX);
+      const k = e.deltaY < 0 ? 0.8 : 1.25;
+      const span = (r.hi - r.lo) * k;
+      viewRef.current.setLaneView(l.key, v - (v - r.lo) * k, v - (v - r.lo) * k + span);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+  // 드래그 이동 (끌고 난 뒤의 클릭은 줄 선택으로 치지 않음)
+  const dragRef = React.useRef<{ key: string; x: number; lo: number; hi: number; w: number; moved: boolean } | null>(null);
+  const suppressClick = React.useRef(false);
+  const startDrag = (e: React.MouseEvent, l: LaneDef) => {
+    if (e.button !== 0 || !zoom[l.key]) return;
+    const r = axis(l);
+    dragRef.current = { key: l.key, x: e.clientX, lo: r.lo, hi: r.hi, w: (e.currentTarget as HTMLElement).getBoundingClientRect().width, moved: false };
+    const move = (ev: MouseEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const dx = ev.clientX - d.x;
+      if (Math.abs(dx) > 3) d.moved = true;
+      const dv = (dx / (d.w * 0.92)) * (d.hi - d.lo);
+      viewRef.current.setLaneView(d.key, d.lo - dv, d.hi - dv);
+    };
+    const up = () => {
+      if (dragRef.current?.moved) suppressClick.current = true;
+      dragRef.current = null;
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
   };
   // Depo. 구간(Stable → Depo. → End) | PL 구간(Stable → PL → End) 경계
   const startCount = lanes.findIndex(l => l.key === 's_plStable');
@@ -330,7 +422,7 @@ export const HwTimelineView: React.FC<Props> = ({
 
   return (
     <>
-    <table data-hw-timeline className="pd-grid w-full border-collapse font-sans text-[11px] table-fixed" style={{ tableLayout: 'fixed', minWidth: 1100 }}>
+    <table ref={tableRef} data-hw-timeline className="pd-grid w-full border-collapse font-sans text-[11px] table-fixed" style={{ tableLayout: 'fixed', minWidth: 1100 }}>
       <colgroup>
         <col style={noColStyle} />
         <col style={rcpColStyle} />
@@ -355,12 +447,23 @@ export const HwTimelineView: React.FC<Props> = ({
           {lanes.map((l, i) => (
             <th key={l.key} className={thFixedClass} style={divider(i)}>
               {l.title}
+              {zoom[l.key] && (
+                <button
+                  type="button"
+                  data-hw-zoom-reset={l.key}
+                  onClick={() => setLaneView(l.key, -Infinity, Infinity)}
+                  title="원래 크기로 (열 안에서 더블클릭해도 됨)"
+                  className="ml-1.5 px-1.5 rounded-full bg-[#2563EB] text-white text-[9.5px] font-bold cursor-pointer align-middle"
+                >
+                  ×{axis(l).zoomed.toFixed(1)} ⟲
+                </button>
+              )}
             </th>
           ))}
         </tr>
         <tr className="border-b border-slate-400">
           {lanes.map((l, i) => {
-            const r = ranges[l.key];
+            const r = axis(l);
             return (
               <th
                 key={l.key}
@@ -398,13 +501,19 @@ export const HwTimelineView: React.FC<Props> = ({
             <tr
               key={r.resultId || `${r.fileId}_${r.depoStep}_${idx}`}
               data-hw-tl-row={idx}
-              onClick={e => onRowClick(e, idx, isSelected)}
+              onClick={e => {
+                if (suppressClick.current) {
+                  suppressClick.current = false;
+                  return;
+                }
+                onRowClick(e, idx, isSelected);
+              }}
               style={rowStyle(idx, isSelected)}
               className={`cursor-pointer ${rowClassName(idx, isSelected)}`}
             >
               {renderLeftCells(r, idx, isSelected)}
               {lanes.map((l, li) => {
-                const rg = ranges[l.key];
+                const rg = axis(l);
                 const kept: string[] = [];
                 const pts: Pt[] = [];
                 l.items.forEach(item => {
@@ -443,8 +552,14 @@ export const HwTimelineView: React.FC<Props> = ({
                     className={`p-0 border ${cellBorderClass} align-middle`}
                     style={cellStyle ? cellStyle(isSelected, li === lanes.length - 1, divider(li)) : divider(li)}
                     data-tip={tip}
+                    data-lane={l.key}
+                    onMouseDown={e => startDrag(e, l)}
+                    onDoubleClick={e => {
+                      e.stopPropagation();
+                      setLaneView(l.key, -Infinity, Infinity);
+                    }}
                   >
-                    <div className="relative" style={{ height: LANE_H }}>
+                    <div className={`relative overflow-hidden ${zoom[l.key] ? 'cursor-grab active:cursor-grabbing' : ''}`} style={{ height: LANE_H }}>
                       {/* 눈금선 */}
                       {rg.ticks.map(t => (
                         <span
@@ -470,6 +585,7 @@ export const HwTimelineView: React.FC<Props> = ({
                         <span className="absolute inset-0 flex items-center justify-center text-[9px] text-slate-400 font-semibold" title={tip}>유지</span>
                       )}
                       {groups.map((g, gi) => {
+                        if (!inView(l, g[0].v)) return null; // 확대해서 화면 밖
                         if (g.length === 1) {
                           const p = g[0];
                           return (
