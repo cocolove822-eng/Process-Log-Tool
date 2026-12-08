@@ -1753,9 +1753,9 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       ? 'bg-white text-[#0F172A] shadow-xs'
                       : `${theme.appMutedText} hover:text-[#0F172A]`
                   }`}
-                  title="SiH4, N2O, NH3, PN2, H2 Gas MFC"
+                  title="Ar, SiH4, N2O, NH3, PN2, H2 Gas MFC"
                 >
-                  Gas MFC (5종)
+                  Gas MFC (6종)
                 </button>
                 <button
                   type="button"
@@ -1815,9 +1815,9 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   const remCount =
                     (activeDevTab === 'rfMatcher' ? 13 : 0) +
                     (activeDevTab === 'presLift' ? 11 : 0) +
-                    (activeDevTab === 'gas' ? 20 : 0) +
+                    (activeDevTab === 'gas' ? 24 : 0) +
                     (activeDevTab === 'heater' ? heaterColCount : 0) +
-                    (activeDevTab === 'all' ? 44 + heaterColCount : 0);
+                    (activeDevTab === 'all' ? 48 + heaterColCount : 0);
                   return Array.from({ length: remCount }).map((_, i) => (
                     <col key={i} style={{ width: `${100 / remCount}%`, minWidth: '44px' }} />
                   ));
