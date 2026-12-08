@@ -1,3 +1,4 @@
+import { toYYMMDD } from '../utils/dateFormat';
 import React, { useRef, useState, useEffect } from 'react';
 import { displayRecipeName } from '../utils/recipeName';
 import { MANAGER_COLLAPSED_WIDTH, MANAGER_WIDTH } from './ManagerShell';
@@ -486,7 +487,7 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
                     const firstResult = fileResults[0];
                     const primaryResultIdx = results.findIndex(r => r.fileId === file.id);
                     const rcpDisplay = file.meta.recipeName || firstResult?.rcpName || file.fileName.replace(/\.(csv|xlsx|xls|xlsm)$/i, '');
-                    const dateDisplay = file.meta.date ? file.meta.date.slice(5, 10) : '';
+                    const dateDisplay = toYYMMDD(file.meta.date);
                     const isSelected = selectedRunIdx !== null && results[selectedRunIdx]?.fileId === file.id;
                     const detectedDepo = detectAllDepoSteps(file, settings);
                     const isManual = file.manualDepoStep !== null && file.manualDepoStep !== undefined;
@@ -647,7 +648,7 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
                         >
                           {displayRecipeName(rcpDisplay)}
                         </span>
-                        <span data-run-date className="w-[31px] shrink-0 text-right text-[9px] text-[#94A3B8] tabular-nums whitespace-nowrap">{dateDisplay}</span>
+                        <span data-run-date className="w-[48px] shrink-0 text-right text-[9px] text-[#94A3B8] tabular-nums whitespace-nowrap">{dateDisplay}</span>
                         <button
                           type="button"
                           onClick={e => {

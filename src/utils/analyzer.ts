@@ -1,3 +1,4 @@
+import { toYYMMDD } from './dateFormat';
 import {
   AnalyzerSettings,
   CTCLMatrixData,
@@ -585,15 +586,7 @@ export function analyzeLogFile(
   const no = displayNo;
 
   const rcpName = file.meta.recipeName || file.fileName.replace(/\.csv$/i, '');
-  let date = file.meta.date ? file.meta.date.trim() : '';
-  const dMatch = date.match(/^(?:20)?(\d{2})[-/.]?(\d{2})[-/.]?(\d{2})/);
-  if (dMatch) {
-    date = `${dMatch[1]}-${dMatch[2]}-${dMatch[3]}`;
-  } else if (/^\d{6}$/.test(date)) {
-    date = `${date.slice(0, 2)}-${date.slice(2, 4)}-${date.slice(4, 6)}`;
-  } else if (file.meta.date) {
-    date = file.meta.date.replace(/^\d{4}-?/, '');
-  }
+  const date = toYYMMDD(file.meta.date);
   const pc = `Ch_${settings.processChamber}`;
 
   // 1. Identify Depo Step & Multi-Step context

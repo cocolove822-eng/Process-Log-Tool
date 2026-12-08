@@ -445,7 +445,8 @@ export function parseRawLogCsv(csvContent: string, fileName: string): ParsedLogF
     const line = lines[i];
     // Check for colon separation: "Key: Value"
     const colonIdx = line.indexOf(':');
-    if (colonIdx !== -1) {
+    const sepIdx = line.search(/[,\t]/);
+    if (colonIdx !== -1 && (sepIdx === -1 || colonIdx < sepIdx)) {
       const key = line.slice(0, colonIdx).trim().toLowerCase();
       let val = line.slice(colonIdx + 1).replace(/^[,"]+|[",]+$/g, '').trim();
       val = val.split(',')[0].trim();
