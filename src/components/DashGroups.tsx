@@ -49,7 +49,8 @@ const countIssues = (el: Element | null): number => {
 };
 
 export const DashSections: React.FC<DashSectionsProps> = ({ content, openSignal }) => {
-  const [collapsed, setCollapsed] = useStoredState<DashGroupId[]>('dash.collapsed', []);
+  // 처음에는 모든 묶음을 접은 상태로 시작
+  const [collapsed, setCollapsed] = useStoredState<DashGroupId[]>('dash.collapsed', () => DASH_GROUPS.map(g => g.id));
   const refs = useRef<Record<string, HTMLDivElement | null>>({});
   const [issues, setIssues] = useState<Record<string, number>>({});
   const [cards, setCards] = useState<Record<string, number>>({});
