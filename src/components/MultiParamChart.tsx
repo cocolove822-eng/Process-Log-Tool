@@ -3,7 +3,7 @@ import { CopyImageButton } from './CopyImageButton';
 import { ExcelSaveButton } from './ExcelSaveButton';
 import { axisFormat, niceAxis, XChartSpec } from '../utils/excelChart';
 import { Check, ChevronDown, ChevronRight, Copy, RefreshCw, Ruler, X } from 'lucide-react';
-import { useStoredState } from '../utils/trendStore';
+import { changedSince, useStoredState } from '../utils/trendStore';
 import { copyTableToClipboard } from '../utils/exportUtils';
 
 /**
@@ -40,6 +40,9 @@ interface Props {
   timeLabel: string;
   /** 매니저 '구간 선택' 켬: 그냥 드래그 = 구간 선택 (꺼져 있으면 Shift+드래그) */
   selectMode?: boolean;
+  /** 구간(밖에서 관리하면 매니저에도 표시) */
+  range?: [number, number] | null;
+  onRangeChange?: (r: [number, number] | null) => void;
 }
 
 const H = 360;
@@ -93,13 +96,15 @@ const axisRange = (list: MultiSeries[]): { lo: number; hi: number; step: number 
   return { lo: Math.floor(lo / step) * step, hi: Math.ceil((hi * 1.04) / step) * step, step };
 };
 
-export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps, showSteps, stepColors, timeLabel, selectMode = false }) => {
+export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps, showSteps, stepColors, timeLabel, selectMode = false, range: rangeProp, onRangeChange }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(900);
   const [view, setView] = useState<[number, number] | null>(null);
   const [hoverT, setHoverT] = useState<number | null>(null);
-  const [range, setRange] = useState<[number, number] | null>(null);
+  const [rangeLocal, setRangeLocal] = useState<[number, number] | null>(null);
+  const range = rangeProp !== undefined ? rangeProp : rangeLocal;
+  const setRange = onRangeChange ?? setRangeLocal;
   const [draft, setDraft] = useState<[number, number] | null>(null);
   const [copied, setCopied] = useState(false);
   // 접기/펼치기 (기본: 접힘, 탭을 다녀와도 유지)
@@ -121,9 +126,12 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
   const [x0, x1] = view ?? full;
   // Run·항목이 바뀌면 확대·구간 해제
   const sig = series.map(s => s.id).join(',') + '|' + runLabel + '|' + full.join(',');
+  //  - 그래프를 접었다 펴거나 탭을 다녀와서 다시 그릴 때는 그대로 (실제로 바뀌었을 때만)
   useEffect(() => {
+    if (!changedSince('trend.multiSig', sig)) return;
     setView(null);
     setRange(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
 
   useEffect(() => {

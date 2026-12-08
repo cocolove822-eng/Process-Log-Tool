@@ -445,6 +445,15 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
   // 그래프 오른쪽 커서 값 표: 보기 방식(개별/묶어 보기)과 정렬은 모든 그래프 카드에 함께 적용
   const [valueSort, setValueSort] = useStoredState<ValueSort>('trend.valueSort', 'no');
   const [stepRefFileId, setStepRefFileId] = useStoredState<string>('trend.stepRefFileId', files[0]?.id || '');
+  // A Run 상세 분석 그래프의 구간 (매니저 '구간 통계'에도 표시)
+  const [multiRange, setMultiRange] = useStoredState<[number, number] | null>('trend.multiRange', null);
+  // Recipe 선택에서 처음 고른 Recipe가 바뀌면 타임라인 기준을 그 Recipe로 (이후 타임라인 표시에서 직접 바꾸면 그대로 따름)
+  const firstSelectedRecipe = selectedRecipeIds[0] ?? null;
+  useEffect(() => {
+    if (!changedSince('trend.refFromRecipe', firstSelectedRecipe)) return;
+    if (firstSelectedRecipe && files.some(f => f.id === firstSelectedRecipe)) setStepRefFileId(firstSelectedRecipe);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstSelectedRecipe]);
 
   // Visible files list
   const visibleFiles = useMemo(() => {
@@ -736,25 +745,32 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
               </span>
             </label>
           </div>
-          {statRange ? (
-            <div className="flex items-center justify-between gap-1 px-2 py-1 rounded-lg border border-[#FCD34D] bg-[#FFFBEB] text-[10.5px]" data-range-summary>
-              <span className="min-w-0">
-                <span className="font-bold text-[#0F172A] tabular-nums">
-                  {statRange[0].toFixed(1)} ~ {statRange[1].toFixed(1)} s
+          {/* A · B 구간 (각각 따로 고름) */}
+          {([
+            ['a', multiRange, () => setMultiRange(null), 'A Run 상세 분석 구간 해제'],
+            ['b', statRange, () => setStatRange(null), 'B Run 간 비교 구간 해제 (모든 그래프)'],
+          ] as const).map(([tone, r, clear, tip]) =>
+            r ? (
+              <div key={tone} className="flex items-center justify-between gap-1 px-2 py-1 rounded-lg border border-[#FCD34D] bg-[#FFFBEB] text-[10.5px]" data-range-summary={tone}>
+                <span className="min-w-0 flex items-center gap-1">
+                  <ToneMark tone={tone} size={14} />
+                  <span className="font-bold text-[#0F172A] tabular-nums">
+                    {r[0].toFixed(1)} ~ {r[1].toFixed(1)} s
+                  </span>
+                  <span className="text-[#B45309] tabular-nums">({(r[1] - r[0]).toFixed(1)} s)</span>
                 </span>
-                <span className="ml-1 text-[#B45309] tabular-nums">({(statRange[1] - statRange[0]).toFixed(1)} s)</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setStatRange(null)}
-                className="shrink-0 flex items-center gap-0.5 px-1 py-[1px] rounded border border-slate-300 bg-white text-[10px] font-semibold text-[#475569] hover:text-[#DC2626] hover:border-[#FCA5A5] cursor-pointer"
-                title="구간 해제 (모든 그래프)"
-              >
-                <X className="w-3 h-3" />
-                해제
-              </button>
-            </div>
-          ) : null}
+                <button
+                  type="button"
+                  onClick={clear}
+                  className="shrink-0 flex items-center gap-0.5 px-1 py-[1px] rounded border border-slate-300 bg-white text-[10px] font-semibold text-[#475569] hover:text-[#DC2626] hover:border-[#FCA5A5] cursor-pointer"
+                  title={tip}
+                >
+                  <X className="w-3 h-3" />
+                  해제
+                </button>
+              </div>
+            ) : null,
+          )}
         </div>
 
         </ManagerGroup>
@@ -1114,6 +1130,8 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
             steps={multiData.steps}
             showSteps
             selectMode={rangeSelectMode}
+            range={multiRange}
+            onRangeChange={setMultiRange}
             stepColors={STEP_PALETTE}
             timeLabel="Time (sec)"
           />
