@@ -698,50 +698,68 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                 </div>
 
                 {c.n > 0 ? (
-                  <div className={`flex flex-col gap-2 items-stretch ${cols === 1 ? 'md:flex-row' : ''}`}>
+                  <div className={`flex flex-col gap-2 items-stretch ${cols === 3 ? '' : 'sm:flex-row'}`}>
                     {/* 그래프 (세로로 넓게) */}
                     <div className="flex-1 min-w-0">
                       <SpcChartView chart={c} selectedResultIdx={selectedRunIdx} onPick={pick} height={cols === 1 ? 300 : cols === 2 ? 270 : 240} />
                     </div>
 
                     {/* 오른쪽 범례: 관리선 표 + 판정 목록 */}
-                    <div data-spc-legend className={`shrink-0 gap-2 text-[10.5px] ${cols === 1 ? 'md:w-[236px] flex flex-col' : cols === 2 ? 'grid grid-cols-1 sm:grid-cols-2 items-start' : 'flex flex-col'}`}>
-                      {c.cl !== null && (
-                        <table data-spc-limits className="w-full border-collapse rounded-lg overflow-hidden">
-                          <thead>
-                            <tr className="bg-[#D5DCE5] text-[#475569] text-[10px]">
-                              <th className="text-left font-bold px-1.5 py-1 border-b border-slate-200" colSpan={2}>
-                                관리선
-                              </th>
-                              <th className="text-right font-bold px-1.5 py-1 border-b border-slate-200">값 [{c.metric.unit}]</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {[
-                              { key: 'UCL', name: '관리 상한', v: c.ucl, mean: '평균 + 3σ · 넘으면 이상', color: '#EF4444', dash: true },
-                              { key: 'CL', name: '중심선', v: c.cl, mean: `대상 ${c.n} Run의 평균`, color: '#10B981', dash: false },
-                              { key: 'LCL', name: '관리 하한', v: c.lcl, mean: '평균 − 3σ · 밑돌면 이상', color: '#EF4444', dash: true },
-                            ].map(l => (
-                              <tr key={l.key} data-spc-limit={l.key} className="border-b border-slate-200 last:border-b-0">
-                                <td className="pl-1.5 pr-1 py-1 align-top w-[16px]">
-                                  <svg width="14" height="10" className="mt-[3px]">
-                                    <line x1="0" x2="14" y1="5" y2="5" stroke={l.color} strokeWidth="2" strokeDasharray={l.dash ? '4 2' : undefined} />
-                                  </svg>
-                                </td>
-                                <td className="py-1 pr-1 align-top">
-                                  <div className="font-bold whitespace-nowrap" style={{ color: l.color }}>
-                                    {l.key} <span className="text-[#334155] font-semibold">{l.name}</span>
-                                  </div>
-                                  <div className="text-[9.5px] text-[#94A3B8] leading-tight">{l.mean}</div>
-                                </td>
-                                <td className="py-1 pr-1.5 align-top text-right font-bold text-[#0F172A] tabular-nums whitespace-nowrap">
-                                  {fmtSpc(l.v, limDigits(c.metric.digits))}
-                                </td>
-                              </tr>
+                    <div data-spc-legend className={`shrink-0 flex flex-col gap-1.5 text-[10px] ${cols === 3 ? '' : 'sm:w-[128px]'}`}>
+                      {c.cl !== null && (() => {
+                        const lims = [
+                          { key: 'UCL', name: '상한', v: c.ucl, mean: '평균+3σ', tip: '관리 상한 = 평균 + 3σ · 넘으면 이상', color: '#EF4444', dash: true },
+                          { key: 'CL', name: '중심', v: c.cl, mean: `${c.n}Run 평균`, tip: `중심선 = 대상 ${c.n} Run의 평균`, color: '#10B981', dash: false },
+                          { key: 'LCL', name: '하한', v: c.lcl, mean: '평균−3σ', tip: '관리 하한 = 평균 − 3σ · 밑돌면 이상', color: '#EF4444', dash: true },
+                        ];
+                        const swatch = (l: (typeof lims)[number]) => (
+                          <svg width="10" height="6" className="shrink-0">
+                            <line x1="0" x2="10" y1="3" y2="3" stroke={l.color} strokeWidth="2" strokeDasharray={l.dash ? '3 1.5' : undefined} />
+                          </svg>
+                        );
+                        return cols === 3 ? (
+                          /* 3열: 그래프 아래 한 줄 (UCL | CL | LCL) */
+                          <div data-spc-limits className="grid grid-cols-3 rounded-md border border-slate-200 overflow-hidden divide-x divide-slate-200">
+                            {lims.map(l => (
+                              <div key={l.key} data-spc-limit={l.key} title={l.tip} className="px-1.5 py-[3px] min-w-0">
+                                <div className="flex items-center gap-1 leading-tight">
+                                  {swatch(l)}
+                                  <b style={{ color: l.color }}>{l.key}</b>
+                                  <span className="ml-auto font-bold text-[#0F172A] tabular-nums">{fmtSpc(l.v, limDigits(c.metric.digits))}</span>
+                                </div>
+                                <div className="text-[9px] text-[#94A3B8] leading-tight truncate">{l.mean}</div>
+                              </div>
                             ))}
-                          </tbody>
-                        </table>
-                      )}
+                          </div>
+                        ) : (
+                          /* 1·2열: 그래프 오른쪽 좁은 표 */
+                          <table data-spc-limits className="w-full border-collapse rounded-md overflow-hidden">
+                            <thead>
+                              <tr className="bg-[#D5DCE5] text-[#475569] text-[9.5px]">
+                                <th className="text-left font-bold px-1 py-[2px]">관리선</th>
+                                <th className="text-right font-bold px-1 py-[2px]">[{c.metric.unit}]</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {lims.map(l => (
+                                <tr key={l.key} data-spc-limit={l.key} title={l.tip} className="border-b border-slate-200 last:border-b-0">
+                                  <td className="px-1 py-[2px] align-top">
+                                    <div className="flex items-center gap-1 whitespace-nowrap leading-tight">
+                                      {swatch(l)}
+                                      <b style={{ color: l.color }}>{l.key}</b>
+                                      <span className="text-[#334155] font-semibold">{l.name}</span>
+                                    </div>
+                                    <div className="text-[9px] text-[#94A3B8] leading-tight pl-[14px] whitespace-nowrap">{l.mean}</div>
+                                  </td>
+                                  <td className="px-1 py-[2px] align-top text-right font-bold text-[#0F172A] tabular-nums whitespace-nowrap">
+                                    {fmtSpc(l.v, limDigits(c.metric.digits))}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        );
+                      })()}
 
                       {c.segments.length > 0 && (
                         <div data-spc-violations className="rounded-lg border border-slate-200 overflow-hidden">
