@@ -1,7 +1,6 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { CopyImageButton } from './CopyImageButton';
 import {
-  Clock,
   Zap,
   GitCompare,
   Sliders,
@@ -1295,9 +1294,21 @@ export const SequenceGanttVisualizer: React.FC<SequenceGanttVisualizerProps> = (
       {/* Header Bar */}
       <div className="px-3 py-1.5 bg-[#E2E8F0] border-b border-slate-300 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="w-5 h-5 rounded-md bg-slate-200 border border-slate-400 flex items-center justify-center text-slate-800 shadow-2xs">
-            <Clock className="w-3 h-3" />
-          </div>
+          <button
+            type="button"
+            data-gantt-toggle
+            aria-expanded={!isCollapsed}
+            onClick={() => setIsCollapsed(!isCollapsed)}
+            className={`flex items-center gap-1 h-[24px] pl-1 pr-2 rounded-lg border text-[11px] font-bold transition-colors shadow-2xs cursor-pointer ${
+              isCollapsed
+                ? 'bg-[#2563EB] border-[#2563EB] text-white hover:bg-[#1D4ED8]'
+                : 'bg-white border-slate-300 text-[#475569] hover:bg-slate-100 hover:text-[#0F172A]'
+            }`}
+            title={isCollapsed ? '타임라인 펼치기' : '타임라인 접기'}
+          >
+            {isCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+            <span>{isCollapsed ? '펼치기' : '접기'}</span>
+          </button>
           <div>
             <h3 className="text-[13px] font-bold text-[#0F172A] tracking-tight">
               공정 Sequence 타임라인
@@ -1388,14 +1399,6 @@ export const SequenceGanttVisualizer: React.FC<SequenceGanttVisualizerProps> = (
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            className="p-1 bg-white hover:bg-slate-100 text-[#475569] hover:text-[#0F172A] rounded-lg border border-slate-300 transition-colors shadow-2xs cursor-pointer"
-            title={isCollapsed ? '타임라인 펼치기' : '타임라인 접기'}
-          >
-            {isCollapsed ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
-          </button>
         </div>
       </div>
 
