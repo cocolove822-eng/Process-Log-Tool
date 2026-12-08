@@ -229,11 +229,10 @@ export function recipeUsedGasIds(file: ParsedLogFile): string[] {
     return false;
   });
 }
-const MULTI_PRESETS: { label: string; ids: string[] }[] = [
-  { label: 'Depo 기본', ids: ['tvPressure', 'rfForwardAct'] },
-  { label: 'RF·Matcher', ids: ['rfForwardAct', 'rfReflect', 'matcherLoad', 'matcherTune', 'matcherDCBias'] },
-  { label: '압력·T/V', ids: ['tvPressure', 'tvPosition', 'liftSpacing'] },
-];
+/** 통합 그래프 기본 항목 (Depo 기본): T/V Pressure · RF Forward Power + Recipe 사용 Gas 전부 */
+const MULTI_DEFAULT_IDS = ['tvPressure', 'rfForwardAct'];
+/** Parameter 선택 기본 4종 */
+const DEFAULT_METRIC_IDS = ['rfForwardAct', 'rfReflect', 'tvPressure', 'pyroSiH4'];
 
 export interface ExcelAxisFormat {
   // X-Axis (Time)
@@ -331,8 +330,8 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
       /* 저장 불가 환경은 무시 */
     }
   };
-  // Parameter 선택: 처음에는 아무것도 선택 안 함 ('기본 4종' 버튼으로 빠르게 고를 수 있음)
-  const [selectedMetrics, setSelectedMetrics] = useStoredState<string[]>('trend.selectedMetrics', []);
+  // Parameter 선택: 처음에는 기본 4종 (RF Forward Power · RF Reflect Power · T/V Pressure · SiH4)
+  const [selectedMetrics, setSelectedMetrics] = useStoredState<string[]>('trend.selectedMetrics', DEFAULT_METRIC_IDS);
   // 선택한 Recipe id 목록 (처음에는 아무것도 선택 안 함). 비어 있으면 전체 표시, 있으면 선택한 Recipe만 그래프에 표시
   const [selectedRecipeIds, setSelectedRecipeIdsState] = useState<string[]>(() => persistedRecipeSelection);
   const setSelectedRecipeIds = (next: string[] | ((prev: string[]) => string[])) => {
@@ -373,7 +372,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
   // 통합 그래프 (Run 1개의 여러 Parameter를 한 그래프에, 좌·우 2축)
   const [multiOn, setMultiOn] = useStoredState<boolean>('trend.multiOn', true);
   const [multiRunId, setMultiRunId] = useStoredState<string>('trend.multiRunId', '');
-  const [multiMetrics, setMultiMetrics] = useStoredState<string[]>('trend.multiMetrics', MULTI_PRESETS[0].ids);
+  const [multiMetrics, setMultiMetrics] = useStoredState<string[]>('trend.multiMetrics', MULTI_DEFAULT_IDS);
   /** 사용자가 직접 바꾼 축 (없으면 좌측) */
   const [multiSideOverride, setMultiSideOverride] = useStoredState<Record<string, 'L' | 'R'>>('trend.multiSideManual', {});
   /** 뺀 Gas (Recipe 사용 Gas는 처음에 모두 표시, 빼면 여기에 저장) */
@@ -639,27 +638,6 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
                   </option>
                 ))}
               </select>
-              <div className="flex flex-wrap gap-1">
-                {MULTI_PRESETS.map(pr => {
-                  const on = pr.ids.length === multiExtra.length && pr.ids.every(id => multiExtra.includes(id));
-                  return (
-                    <button
-                      key={pr.label}
-                      type="button"
-                      onClick={() => {
-                        setMultiMetrics(pr.ids);
-                        setMultiGasHidden([]);
-                      }}
-                      className={`h-[20px] px-1.5 rounded-full border text-[10px] font-semibold whitespace-nowrap cursor-pointer ${
-                        on ? 'bg-[#F5F3FF] border-[#7C3AED] text-[#5B21B6]' : 'bg-white border-slate-300 text-[#475569] hover:border-[#7C3AED]'
-                      }`}
-                      title={`${pr.ids.map(id => STANDARD_METRICS.find(m => m.id === id)?.name).join(', ')} + Recipe 사용 Gas 전부`}
-                    >
-                      {pr.label}
-                    </button>
-                  );
-                })}
-              </div>
               <div className="space-y-0.5" data-multi-list>
                 {[...(multiData?.gasIds ?? []), ...multiExtra].map(id => {
                   const m = STANDARD_METRICS.find(x => x.id === id);
@@ -982,14 +960,8 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
             <div className="flex items-center gap-1 text-[9.5px]">
               <button
                 type="button"
-                onClick={() =>
-                  setSelectedMetrics([
-                    'rfForwardAct',
-                    'rfReflect',
-                    'tvPressure',
-                    'matcherDCBias',
-                  ])
-                }
+                onClick={() => setSelectedMetrics(DEFAULT_METRIC_IDS)}
+                title="RF Forward Power · RF Reflect Power · T/V Pressure · SiH4"
                 className="text-[#2563EB] hover:underline cursor-pointer font-bold"
               >
                 기본 4종
