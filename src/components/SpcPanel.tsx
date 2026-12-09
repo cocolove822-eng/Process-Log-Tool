@@ -484,7 +484,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
               aria-label="SPC 대상 Recipe"
               value={activeGroup}
               onChange={e => setGroupKey(e.target.value)}
-              title={'같은 Recipe 기준: Recipe 이름 · Depo Layer 이름이 같고, Main Depo Step의 RF Power · Pressure · Spacing · Process Gas 유량 Set 값이 모두 같은 Run\n(조건이 다르면 이름 뒤에 다른 값을 붙여 따로 묶음)'}
+              title={'같은 Recipe 기준: Main Depo Step의 RF Power · Pressure · Spacing · Process Gas 유량 Set 값(11개)이 모두 같은 Run\n(Recipe 이름 · Depo Layer 이름은 달라도 같은 묶음)'}
               className="w-full h-[28px] px-1.5 bg-[#C7DBFA] border border-[#93C5FD] rounded-lg font-bold text-[#0F172A] cursor-pointer focus:outline-none focus:border-[#2563EB] truncate"
             >
               {groups.map(g => (
@@ -493,6 +493,20 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                 </option>
               ))}
             </select>
+            {(() => {
+              const g = groups.find(x => x.key === activeGroup);
+              if (!g || g.names.length < 2) return null;
+              return (
+                <div data-spc-names className="mt-1.5 px-1.5 py-1 rounded-md bg-[#F1F5F9] border border-slate-300 text-[10.5px] leading-snug text-[#334155]">
+                  <div className="font-bold text-[#0F172A] mb-0.5">조건이 같은 Recipe {g.names.length}종</div>
+                  {g.names.map(n => (
+                    <div key={n} className="truncate" title={n}>
+                      · {n}
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </SideCard>
 
           {/* 2. 그래프 배치 */}

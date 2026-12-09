@@ -165,9 +165,11 @@ export interface SpcRun {
   startMs: number | null;
   /** 화면 표시용 시각 'YYYY-MM-DD HH:mm' (모르면 날짜 문자열) */
   startLabel: string;
-  /** 묶음 키: Recipe 이름 · Depo Layer · Main Depo 조건(RF Power · Pressure · Spacing · Process Gas Set) */
+  /** 묶음 키: Main Depo 조건(RF Power · Pressure · Spacing · Process Gas Set) — Recipe·Layer 이름은 보지 않음 */
   groupKey: string;
   groupLabel: string;
+  /** 이 묶음에 들어 있는 'Recipe · Layer' 이름들 (많은 순) */
+  groupNames: string[];
   /** Depo Layer 이름 */
   layer: string;
   /** Main Depo Step 조건 Set 값 (묶음 구분용) */
@@ -237,30 +239,46 @@ export const buildSpcRuns = (results: AnalysisFileResult[], files: ParsedLogFile
       result: r,
       startMs,
       startLabel: startMs !== null ? fmtMs(startMs) : r.date || '',
-      groupKey: `${rcp}\u0000${layer}\u0000${condKeyOf(cond)}`,
+      // 같은 Recipe = Main Depo Step 조건 Set 값 11개가 모두 같음 (Recipe 이름 · Layer 이름은 달라도 됨)
+      groupKey: condKeyOf(cond),
       groupLabel: `${displayRecipeName(rcp)} · ${layer}`,
+      groupNames: [] as string[],
       layer,
       cond,
     } as SpcRun;
   });
-  // 같은 Recipe · Layer인데 조건이 다른 묶음: 이름 뒤에 서로 다른 조건 값을 붙여 구분
-  const byBase = new Map<string, Map<string, SpcRun>>();
+  // 묶음 이름: 가장 많은 'Recipe · Layer' 이름 (여러 이름이면 '외 N종')
+  const byKey = new Map<string, SpcRun[]>();
   runs.forEach(r => {
-    const base = r.groupKey.split('\u0000').slice(0, 2).join('\u0000');
-    if (!byBase.has(base)) byBase.set(base, new Map());
-    const m = byBase.get(base)!;
-    if (!m.has(r.groupKey)) m.set(r.groupKey, r);
+    if (!byKey.has(r.groupKey)) byKey.set(r.groupKey, []);
+    byKey.get(r.groupKey)!.push(r);
   });
-  byBase.forEach(variants => {
-    if (variants.size < 2) return;
-    const reps = [...variants.values()];
+  const labelOf = new Map<string, string>();
+  const namesOf = new Map<string, string[]>();
+  byKey.forEach((list, key) => {
+    const cnt = new Map<string, number>();
+    list.forEach(r => cnt.set(r.groupLabel, (cnt.get(r.groupLabel) ?? 0) + 1));
+    const names = [...cnt.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
+    namesOf.set(key, names);
+    labelOf.set(key, names.length > 1 ? `${names[0]} 외 ${names.length - 1}종` : names[0]);
+  });
+  // 이름이 같은데 조건이 다른 묶음: 이름 뒤에 서로 다른 조건 값을 붙여 구분
+  const byLabel = new Map<string, string[]>();
+  labelOf.forEach((label, key) => {
+    if (!byLabel.has(label)) byLabel.set(label, []);
+    byLabel.get(label)!.push(key);
+  });
+  byLabel.forEach(keys => {
+    if (keys.length < 2) return;
+    const reps = keys.map(k => byKey.get(k)![0]);
     const diff = SPC_COND_FIELDS.filter(f => new Set(reps.map(x => x.cond[f.key] ?? 0)).size > 1);
-    const suffix = new Map<string, string>();
-    reps.forEach(x => suffix.set(x.groupKey, diff.map(f => `${f.name} ${fmtCond(x.cond[f.key])}${f.unit === 'sccm' ? '' : ` ${f.unit}`}`).join(', ')));
-    runs.forEach(r => {
-      const sfx = suffix.get(r.groupKey);
-      if (sfx) r.groupLabel = `${r.groupLabel} · ${sfx}`;
-    });
+    reps.forEach(x =>
+      labelOf.set(x.groupKey, `${labelOf.get(x.groupKey)} · ${diff.map(f => `${f.name} ${fmtCond(x.cond[f.key])}${f.unit === 'sccm' ? '' : ` ${f.unit}`}`).join(', ')}`),
+    );
+  });
+  runs.forEach(r => {
+    r.groupLabel = labelOf.get(r.groupKey) ?? r.groupLabel;
+    r.groupNames = namesOf.get(r.groupKey) ?? [];
   });
   return runs.sort((a, b) => {
     const ta = a.startMs ?? Number.POSITIVE_INFINITY;
@@ -275,6 +293,8 @@ export interface SpcGroup {
   key: string;
   label: string;
   count: number;
+  /** 묶음 안 'Recipe · Layer' 이름들 */
+  names: string[];
 }
 
 /** Recipe · Layer 묶음 목록 (Run 많은 순, 같으면 먼저 나온 순) */
@@ -283,7 +303,7 @@ export const buildSpcGroups = (runs: SpcRun[]): SpcGroup[] => {
   runs.forEach(r => {
     const g = map.get(r.groupKey);
     if (g) g.count += 1;
-    else map.set(r.groupKey, { key: r.groupKey, label: r.groupLabel, count: 1 });
+    else map.set(r.groupKey, { key: r.groupKey, label: r.groupLabel, count: 1, names: r.groupNames });
   });
   return [...map.values()].sort((a, b) => b.count - a.count);
 };
