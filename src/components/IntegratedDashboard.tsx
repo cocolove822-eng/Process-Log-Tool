@@ -1764,7 +1764,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
         {/* Toss Tech Slate Theme - 표 1, 2, 3과 양식 100% 통일 */}
         {/* --------------------------------------------------------- */}
         <section className={`${theme.cardBg} border ${theme.cardBorder} ${theme.cardRadius} overflow-hidden ${theme.cardShadow} transition-colors flex flex-col`}>
-          <div className={`px-3 py-1.5 ${theme.cardHeaderBg} ${theme.cardTitleColor} border-b ${theme.cardHeaderBorder} flex flex-wrap items-center justify-between gap-2`}>
+          <div className={`px-3 py-1.5 ${theme.cardHeaderBg} ${theme.cardTitleColor} border-b ${theme.cardHeaderBorder} flex flex-wrap items-center gap-x-4 gap-y-2`}>
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#7C3AED] shadow-xs" />
               <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor}`}>
@@ -1772,8 +1772,8 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
               </h3>
             </div>
 
-            <div className="flex items-center gap-3">
-              {/* 계통별 탭 선택기 (RF & Matcher와 Pres & Lift 탭 분리 적용) */}
+            <div className="flex-1 flex flex-wrap items-center gap-3">
+              {/* 계통별 탭 선택기 (제목 바로 오른쪽) (RF & Matcher와 Pres & Lift 탭 분리 적용) */}
               <div className={`flex items-center ${theme.navPillBg} p-0.5 rounded-xl border ${theme.navPillBorder} text-xs`}>
                 <button
                   type="button"
@@ -1841,7 +1841,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
 
               <button
                 onClick={() => handleCopy('dev-table', ecHeaders, visRows(ecRows))}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold ${theme.btnSecondary} rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer`}
+                className={`ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold ${theme.btnSecondary} rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer`}
               >
                 {copiedTable === 'dev-table' ? (
                   <>
