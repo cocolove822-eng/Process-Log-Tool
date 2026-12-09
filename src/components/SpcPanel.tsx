@@ -352,14 +352,14 @@ const SideCard: React.FC<{ title: string; children: React.ReactNode; right?: Rea
 /* ------------------------------------------------------------------ */
 export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunIdx, onSelectRunIdx }) => {
   const { theme } = useTheme();
-  // 기본 Parameter: RF Reflect Max · RF 도달 소요시간
-  const [metricIds, setMetricIds] = useState<string[]>(['reflectMax', 'rfRamp']);
+  // 기본 Parameter: RF Reflect Max · RF 도달 소요시간 · Load · Tune · Vdc · Depo. End SiH4 Off 시점
+  const [metricIds, setMetricIds] = useState<string[]>(['reflectMax', 'rfRamp', 'loadAvg', 'tuneAvg', 'dcBiasAvg', 't_end_depo_pyroSiH4']);
   const [groupKey, setGroupKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   // 그래프 배치: 한 행에 1·2·3개 (탭을 다녀와도 유지)
   const [cols, setCols] = useStoredState<1 | 2 | 3>('spc.cols3', 3);
   // 드롭다운으로 추가한 Parameter (목록에 함께 표시)
-  const [addedIds, setAddedIds] = useStoredState<string[]>('spc.added', []);
+  const [addedIds, setAddedIds] = useStoredState<string[]>('spc.added', ['t_end_depo_pyroSiH4']);
   const listMetrics = useMemo(() => [...SPC_METRICS, ...SPC_EXTRA_METRICS.filter(m => addedIds.includes(m.id))], [addedIds]);
   const addable = SPC_EXTRA_METRICS.filter(m => !addedIds.includes(m.id));
   const addMetric = (id: string) => {
@@ -373,17 +373,17 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
   };
 
   const allRuns = useMemo(() => buildSpcRuns(results, files), [results, files]);
-  // H/W 시점 항목: 값이 하나라도 있는 것만 추가 목록에 표시
-  const timingHas = useMemo(
-    () => new Set(SPC_EXTRA_METRICS.filter(m => m.group === 'Timing' && allRuns.some(r => readMetric(m, r.result) !== null)).map(m => m.id)),
-    [allRuns],
-  );
   const groups = useMemo(() => buildSpcGroups(allRuns), [allRuns]);
 
   // 대상 Recipe 기본값: Run이 가장 많은 Recipe·Layer ('전체 Run'은 없음 — 같은 조건끼리만 비교)
   const defaultGroup = groups[0]?.key ?? '';
   const activeGroup = groupKey !== null && groups.some(g => g.key === groupKey) ? groupKey : defaultGroup;
   const runs = useMemo(() => allRuns.filter(r => r.groupKey === activeGroup), [allRuns, activeGroup]);
+  // H/W 시점 항목: 선택한 대상 Recipe에서 값이 하나라도 있는 것(= 그 Recipe가 쓰는 Gas·동작)만 추가 목록에 표시
+  const timingHas = useMemo(
+    () => new Set(SPC_EXTRA_METRICS.filter(m => m.group === 'Timing' && runs.some(r => readMetric(m, r.result) !== null)).map(m => m.id)),
+    [runs],
+  );
 
   // 관리선은 항상 전체 Run 기준
   const effBase = 0;
