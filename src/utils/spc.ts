@@ -34,7 +34,9 @@ export interface SpcMetricDef {
   unit: string;
   digits: number;
   /** 항목 묶음 (선택칩 정렬용) */
-  group: 'RF' | 'Matcher' | 'Pressure' | 'Time' | 'Gas' | 'Heater';
+  group: 'RF' | 'Matcher' | 'Pressure' | 'Time' | 'Gas' | 'Heater' | 'Timing';
+  /** H/W 시점 항목: 묶음(Step 구간) 이름 */
+  sub?: string;
   get: (r: AnalysisFileResult) => number | null | undefined;
   /** 값이 없을 때 안내 */
   emptyHint?: string;
@@ -67,6 +69,51 @@ const devAvg = (k: keyof AnalysisFileResult['deviation']) => (r: AnalysisFileRes
   const st = r.deviation?.[k] as { avg?: number | null } | undefined;
   return st?.avg ?? null;
 };
+/** H/W Control 시점 (초) — H/W Control 시점 분석과 같은 값 ('유지' 칸은 값 없음) */
+type HwTimingSide = 'start' | 'end';
+const hwTiming = (side: HwTimingSide, field: string) => (r: AnalysisFileResult) => {
+  const row = (side === 'start' ? r.hwStart : r.hwEndRF) as unknown as
+    | (Record<string, unknown> & { cellStatus?: Partial<Record<string, string>> })
+    | null
+    | undefined;
+  if (!row || row.cellStatus?.[field] === 'keep') return null;
+  const v = row[field];
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+};
+const TIMING_LANES: { sub: string; side: HwTimingSide; items: [string, string][] }[] = [
+  {
+    sub: 'Depo. Stable', side: 'start',
+    items: [['depoStable_pyroAr', 'Ar On'], ['depoStable_pyroN2O', 'N2O On'], ['depoStable_pyroNH3', 'NH3 On'], ['depoStable_pyroPN2', 'PN2 On'], ['depoStable_pyroH2', 'H2 On'], ['depoStable_pyroSiH4', 'SiH4 On'], ['depoStable_tvCtrlMode', 'T/V 제어 시작']],
+  },
+  { sub: 'Depo.', side: 'start', items: [['depo_rfForwardAct', 'Power On']] },
+  {
+    sub: 'Depo. End', side: 'end',
+    items: [['depo_rfForwardAct', 'Power Off'], ['depo_rfOffToStep', 'Step 전환'], ['depo_tvCtrlMode', 'T/V Off'], ['depo_pyroSiH4', 'SiH4 Off'], ['depo_pyroAr', 'Ar Off'], ['depo_pyroN2O', 'N2O Off'], ['depo_pyroNH3', 'NH3 Off'], ['depo_pyroPN2', 'PN2 Off'], ['depo_pyroH2', 'H2 Off']],
+  },
+  { sub: 'PL Stable', side: 'start', items: [['plStable_pyroAr', 'Ar On'], ['plStable_pyroH2', 'H2 On'], ['plStable_tvCtrlMode', 'T/V 제어 시작']] },
+  { sub: 'PL', side: 'start', items: [['pl_rfForwardAct', 'Power On']] },
+  {
+    sub: 'PL End', side: 'end',
+    items: [['pl_rfForwardAct', 'Power Off'], ['pl_rfOffToStep', 'Step 전환'], ['pl_tvCtrlMode', 'T/V Off'], ['pl_pyroAr', 'Ar Off'], ['pl_pyroH2', 'H2 Off']],
+  },
+];
+/** H/W 시점 묶음 이름 순서 (드롭다운) */
+export const SPC_TIMING_SUBS = TIMING_LANES.map(l => l.sub);
+function buildTimingMetrics(): SpcMetricDef[] {
+  return TIMING_LANES.flatMap(l =>
+    l.items.map(([field, what]) => ({
+      id: `t_${l.side}_${field}`,
+      name: `${l.sub} · ${what}`,
+      unit: 's',
+      digits: 1,
+      group: 'Timing' as const,
+      sub: l.sub,
+      get: hwTiming(l.side, field),
+      emptyHint: l.side === 'start' ? 'Step 시작 기준 시점 (이 Run에 해당 동작 없음)' : 'RF Off 기준 시점 (이 Run에 해당 동작 없음)',
+    })),
+  );
+}
+
 export const SPC_EXTRA_METRICS: SpcMetricDef[] = [
   { id: 'x_rfFwd', name: 'RF Forward', unit: 'W', digits: 1, group: 'RF', get: devAvg('rfForward') },
   { id: 'x_rsdPower', name: 'RSD Power', unit: 'W', digits: 1, group: 'RF', get: r => r.monitoringData?.rsdPower },
@@ -87,6 +134,7 @@ export const SPC_EXTRA_METRICS: SpcMetricDef[] = [
   { id: 'x_winIn3', name: 'Window In3', unit: '℃', digits: 1, group: 'Heater', get: devAvg('windowIn3') },
   { id: 'x_winOut4', name: 'Window Out4', unit: '℃', digits: 1, group: 'Heater', get: devAvg('windowOut4') },
   { id: 'x_side5', name: 'Side1 In5', unit: '℃', digits: 1, group: 'Heater', get: devAvg('side1In5') },
+  ...buildTimingMetrics(),
 ];
 /** 기본 목록 + 추가 목록 */
 export const SPC_ALL_METRICS: SpcMetricDef[] = [...SPC_METRICS, ...SPC_EXTRA_METRICS];

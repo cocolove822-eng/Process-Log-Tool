@@ -16,6 +16,7 @@ import {
   SPC_EXTRA_METRICS,
   spcMetricLabel,
   SPC_MIN_POINTS,
+  SPC_TIMING_SUBS,
   SPC_RULE_LABEL,
   SPC_RUN_LENGTH,
   SpcChart,
@@ -372,6 +373,11 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
   };
 
   const allRuns = useMemo(() => buildSpcRuns(results, files), [results, files]);
+  // H/W 시점 항목: 값이 하나라도 있는 것만 추가 목록에 표시
+  const timingHas = useMemo(
+    () => new Set(SPC_EXTRA_METRICS.filter(m => m.group === 'Timing' && allRuns.some(r => readMetric(m, r.result) !== null)).map(m => m.id)),
+    [allRuns],
+  );
   const groups = useMemo(() => buildSpcGroups(allRuns), [allRuns]);
 
   // 대상 Recipe 기본값: Run이 가장 많은 Recipe·Layer ('전체 Run'은 없음 — 같은 조건끼리만 비교)
@@ -598,6 +604,19 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                         {opts.map(m => (
                           <option key={m.id} value={m.id}>
                             {spcMetricLabel(m)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    );
+                  })}
+                  {SPC_TIMING_SUBS.map(sub => {
+                    const opts = addable.filter(m => m.group === 'Timing' && m.sub === sub && timingHas.has(m.id));
+                    if (!opts.length) return null;
+                    return (
+                      <optgroup key={sub} label={`H/W 시점 · ${sub} (초)`}>
+                        {opts.map(m => (
+                          <option key={m.id} value={m.id}>
+                            {m.name.replace(`${sub} · `, '')} 시점
                           </option>
                         ))}
                       </optgroup>
