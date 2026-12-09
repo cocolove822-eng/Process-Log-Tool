@@ -440,14 +440,6 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
   };
 
   const totalFlagged = charts.reduce((s, c) => s + c.flagged, 0);
-  const totalCounts = charts.reduce<Record<SpcRule, number>>(
-    (acc, c) => {
-      const k = ruleCounts(c);
-      RULE_ORDER.forEach(r => (acc[r] += k[r]));
-      return acc;
-    },
-    { beyond: 0, side: 0, trend: 0 },
-  );
 
   return (
     <section data-spc className={`${theme.cardBg} border ${theme.cardBorder} ${theme.cardRadius} overflow-hidden ${theme.cardShadow} transition-colors`}>
@@ -499,11 +491,16 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
               return (
                 <div data-spc-names className="mt-1.5 px-1.5 py-1 rounded-md bg-[#F1F5F9] border border-slate-300 text-[10.5px] leading-snug text-[#334155]">
                   <div className="font-bold text-[#0F172A] mb-0.5">조건이 같은 Recipe {g.names.length}종</div>
-                  {g.names.map(n => (
+                  {g.names.slice(0, 4).map(n => (
                     <div key={n} className="truncate" title={n}>
                       · {n}
                     </div>
                   ))}
+                  {g.names.length > 4 && (
+                    <div className="text-[#64748B]" title={g.names.slice(4).join('\n')}>
+                      · 외 {g.names.length - 4}종
+                    </div>
+                  )}
                 </div>
               );
             })()}
@@ -641,41 +638,44 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
             )}
           </SideCard>
 
-          {/* 4. 판정 규칙 (범례) */}
+          {/* 4. 판정 규칙 — 표시마다 뜻과 이유 */}
           <SideCard title="4. 판정 규칙">
-            <ul className="space-y-1">
-              {RULE_ORDER.map(r => (
-                <li key={r} className="flex items-center gap-1.5 font-semibold text-[#334155]">
-                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: RULE_COLOR[r] }} />
-                  {SPC_RULE_LABEL[r]}
-                </li>
-              ))}
-              <li className="flex items-center gap-1.5 font-semibold text-[#334155]">
-                <span className="w-2.5 h-2.5 rounded-full border-2 border-[#2563EB] shrink-0" />
-                선택 Run
-              </li>
-            </ul>
-            <div data-spc-why className="mt-1.5 pt-1.5 border-t border-slate-200 text-[10px] leading-snug text-[#64748B]">
-              <b className="text-[#475569]">왜 {SPC_RUN_LENGTH}점?</b> 공정이 정상일 경우 {SPC_RUN_LENGTH}개 Run이 우연히 계속 상승(또는 하강)할 확률은 약 0.04%(1/2520)뿐이라, 이상신호로 봅니다. 국내 현장 관행(JIS) 기준
+            {/* 묶음 띠 '이상 N' 계산용 (화면에는 안 보임) */}
+            <span data-issue-count={totalFlagged} className="hidden" />
+            <table data-spc-rules className="w-full border-collapse text-[10px] leading-snug">
+              <thead>
+                <tr className="bg-[#E2E8F0] text-[#334155]">
+                  <th className="border border-slate-300 px-1 py-0.5 font-bold w-[58px]">표시</th>
+                  <th className="border border-slate-300 px-1 py-0.5 font-bold">뜻 · 이유</th>
+                </tr>
+              </thead>
+              <tbody className="text-[#334155] align-top">
+                {(
+                  [
+                    [<><svg width="14" height="6" className="inline mr-0.5"><line x1="0" x2="14" y1="3" y2="3" stroke="#EF4444" strokeDasharray="4 2" /></svg>UCL</>, '평균 + 3σ (평소 흔들림 위쪽 끝)', '정상이면 넘을 확률 약 0.13%'],
+                    [<><svg width="14" height="6" className="inline mr-0.5"><line x1="0" x2="14" y1="3" y2="3" stroke="#059669" strokeWidth="1.5" /></svg>CL</>, '대상 Run 평균', '평소 중심 (기준값)'],
+                    [<><svg width="14" height="6" className="inline mr-0.5"><line x1="0" x2="14" y1="3" y2="3" stroke="#EF4444" strokeDasharray="4 2" /></svg>LCL</>, '평균 − 3σ (평소 흔들림 아래쪽 끝)', '정상이면 넘을 확률 약 0.13%'],
+                    [<><span className="inline-block w-2.5 h-2.5 rounded-full mr-0.5 align-[-1px]" style={{ backgroundColor: RULE_COLOR.beyond }} />관리선 밖</>, 'UCL 위 또는 LCL 아래', '우연으론 드묾 → 평소와 달라진 신호'],
+                    [<><span className="inline-block w-2.5 h-2.5 rounded-full mr-0.5 align-[-1px]" style={{ backgroundColor: RULE_COLOR.trend }} />{SPC_RUN_LENGTH}점 연속</>, `${SPC_RUN_LENGTH}개 Run이 계속 상승 또는 하강`, `우연 확률 약 0.04% → 서서히 밀림(drift) 신호`],
+                    [<><span className="inline-block w-2.5 h-2.5 rounded-full border-2 border-[#2563EB] mr-0.5 align-[-1px]" />선택 Run</>, '표·타임라인에서 고른 Run', '판정 아님 (위치 확인용)'],
+                  ] as [React.ReactNode, string, string][]
+                ).map(([k, mean, why], i) => (
+                  <tr key={i} className={i % 2 ? 'bg-[#F8FAFC]' : 'bg-white'}>
+                    <td className="border border-slate-300 px-1 py-0.5 font-bold whitespace-nowrap">{k}</td>
+                    <td className="border border-slate-300 px-1 py-0.5">
+                      <div className="font-semibold text-[#0F172A]">{mean}</div>
+                      <div className="text-[#64748B]">{why}</div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div data-spc-why className="mt-1.5 text-[10px] leading-snug text-[#64748B]">
+              <b className="text-[#475569]">σ 구하는 법:</b> 옆 Run끼리 값 차이의 평균 ÷ 1.128 (I-MR 관리도). 서서히 밀리는 변화가 있어도 관리선이 넓어지지 않습니다.
+              <br />
+              <b className="text-[#475569]">주의:</b> 관리선은 스펙(규격)이 아니라 &quot;평소와 같은가&quot;를 보는 선입니다.
             </div>
           </SideCard>
-
-          {/* 5. 요약 */}
-          {runs.length >= 2 && charts.length > 0 && (
-            <SideCard title="5. 요약">
-              <div className="space-y-1 text-[#475569]">
-                <div>
-                  대상 <b className="text-[#0F172A]">{runs.length}</b> Run · Parameter <b className="text-[#0F172A]">{charts.length}</b>개
-                </div>
-                <div className="flex flex-wrap items-center gap-1">
-                  <span>규칙에 걸린 점</span>
-                  <span data-issue-count={totalFlagged} className="hidden" />
-                  {totalFlagged ? <RuleCountBadges counts={totalCounts} /> : <b className="text-[#059669]">없음</b>}
-                </div>
-                <div className="text-[10px] text-[#94A3B8]">점을 누르면 그 Run이 선택됩니다 (표·타임라인과 연동)</div>
-              </div>
-            </SideCard>
-          )}
         </aside>
 
         {/* ===== 오른쪽: 그래프 ===== */}
