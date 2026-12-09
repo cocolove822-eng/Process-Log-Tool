@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Check, Copy, Info, Plus, X } from 'lucide-react';
+import { Activity, Check, Copy, Plus, X } from 'lucide-react';
 import { AnalysisFileResult, ParsedLogFile } from '../types/pecvd';
 import { useTheme } from '../context/ThemeContext';
 import { useStoredState } from '../utils/trendStore';
@@ -30,8 +30,6 @@ const RULE_COLOR: Record<SpcRule, string> = {
 };
 // '7점 연속 한쪽'은 판정에서 뺌
 const RULE_ORDER: SpcRule[] = ['beyond', 'trend'];
-
-const ALL_GROUPS = '__all__';
 
 interface SpcPanelProps {
   results: AnalysisFileResult[];
@@ -376,14 +374,10 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
   const allRuns = useMemo(() => buildSpcRuns(results, files), [results, files]);
   const groups = useMemo(() => buildSpcGroups(allRuns), [allRuns]);
 
-  // 대상 Recipe 기본값: Run이 가장 많은 Recipe·Layer (그 묶음이 3개 미만이면 전체)
-  const defaultGroup = groups.length > 1 && groups[0].count >= SPC_MIN_POINTS ? groups[0].key : ALL_GROUPS;
-  const activeGroup = groupKey !== null && (groupKey === ALL_GROUPS || groups.some(g => g.key === groupKey)) ? groupKey : defaultGroup;
-  const runs = useMemo(
-    () => (activeGroup === ALL_GROUPS ? allRuns : allRuns.filter(r => r.groupKey === activeGroup)),
-    [allRuns, activeGroup],
-  );
-  const mixed = activeGroup === ALL_GROUPS && groups.length > 1;
+  // 대상 Recipe 기본값: Run이 가장 많은 Recipe·Layer ('전체 Run'은 없음 — 같은 조건끼리만 비교)
+  const defaultGroup = groups[0]?.key ?? '';
+  const activeGroup = groupKey !== null && groups.some(g => g.key === groupKey) ? groupKey : defaultGroup;
+  const runs = useMemo(() => allRuns.filter(r => r.groupKey === activeGroup), [allRuns, activeGroup]);
 
   // 관리선은 항상 전체 Run 기준
   const effBase = 0;
@@ -492,16 +486,7 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
                   {g.label} ({g.count} Run)
                 </option>
               ))}
-              <option value={ALL_GROUPS}>전체 Run ({allRuns.length})</option>
             </select>
-            {mixed && (
-              <div className="mt-1.5 flex items-start gap-1 px-1.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-[10.5px] leading-snug text-amber-900">
-                <Info className="w-3 h-3 mt-[1px] shrink-0" />
-                <span>
-                  서로 다른 조건({groups.length}종)이 섞여 있습니다. 관리선은 같은 조건끼리 비교해야 정확하니 하나를 고르는 것을 권장합니다.
-                </span>
-              </div>
-            )}
           </SideCard>
 
           {/* 2. 그래프 배치 */}
