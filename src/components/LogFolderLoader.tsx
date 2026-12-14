@@ -5,7 +5,7 @@
  * - 원본은 읽기만 함 (수정·삭제 없음)
  * - 웹 대시보드에서는 폴더를 직접 읽을 수 없어 이 버튼이 보이지 않음
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FolderOpen, RefreshCw, Pencil } from 'lucide-react';
 import { getDesktop, UploadReport } from '../utils/desktopBridge';
 
@@ -33,7 +33,7 @@ export const LogFolderLoader: React.FC<Props> = ({ loadedNames, onUpload, varian
     desktop.getLogFolder().then(r => setDir(r.dir)).catch(() => undefined);
   }, [desktop]);
 
-  if (!desktop) return null;
+  if (!desktop) return <WebFolderPicker loadedNames={loadedNames} onUpload={onUpload} variant={variant} />;
 
   const saveDir = async () => {
     const r = await desktop.setLogFolder(input);
@@ -167,6 +167,99 @@ export const LogFolderLoader: React.FC<Props> = ({ loadedNames, onUpload, varian
           title={msg.detail}
           className={`px-1.5 py-0.5 rounded-md border leading-snug whitespace-pre-line ${toneCls} ${hero ? 'text-[12px]' : 'text-[10px]'}`}
         >
+          {msg.text}
+          {msg.detail && <span className="opacity-70"> (마우스를 올리면 목록)</span>}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const LOG_EXT = /\.(csv|xlsx|xls|xlsm)$/i;
+export const DEFAULT_LOG_DIR = 'Q:\\에이치앤이루자\\신기술개발팀\\공정\\AI_Tool_공정\\Log Data';
+
+/**
+ * 웹·HTML용: 브라우저는 Q 드라이브를 직접 읽을 수 없으므로
+ * 폴더 선택 창에서 Log Data 폴더를 한 번 고르면 그 안의 Log를 모두 불러옴 (하위 폴더 제외)
+ */
+const WebFolderPicker: React.FC<Props> = ({ loadedNames, onUpload, variant = 'compact' }) => {
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'ok' | 'warn' | 'err'; text: string; detail?: string } | null>(null);
+  const hero = variant === 'hero';
+
+  const onPick = async (list: FileList | null) => {
+    if (!list || !list.length) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const all = Array.from(list).filter(f => {
+        const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
+        return rel.split('/').length <= 2 && LOG_EXT.test(f.name) && !f.name.startsWith('~$') && !f.name.startsWith('.');
+      });
+      if (!all.length) {
+        setMsg({ tone: 'warn', text: '고른 폴더에 CSV·Excel Log 파일이 없습니다.' });
+        return;
+      }
+      const have = new Set(loadedNames.map(baseName));
+      const fresh = all.filter(f => !have.has(f.name));
+      const skipped = all.length - fresh.length;
+      if (!fresh.length) {
+        setMsg({ tone: 'ok', text: `새 Log 없음 · 폴더의 ${all.length}개 모두 등록되어 있습니다.` });
+        return;
+      }
+      const empty = fresh.filter(f => f.size === 0);
+      const rep = await onUpload(fresh.filter(f => f.size > 0));
+      const failed = [...empty.map(f => ({ name: f.name, error: '빈 파일' })), ...rep.failed];
+      const parts = [`새 Log ${fresh.length - failed.length}개 불러옴`];
+      if (skipped) parts.push(`이미 등록 ${skipped}개 건너뜀`);
+      if (failed.length) parts.push(`실패 ${failed.length}개`);
+      setMsg({ tone: failed.length ? 'warn' : 'ok', text: parts.join(' · '), detail: failed.length ? failed.map(f => `${f.name}: ${f.error}`).join('\n') : undefined });
+    } catch (err) {
+      setMsg({ tone: 'err', text: '불러오기 실패: ' + String((err as Error)?.message || err) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toneCls =
+    msg?.tone === 'err' ? 'bg-rose-50 border-rose-200 text-rose-700' : msg?.tone === 'warn' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800';
+
+  return (
+    <div data-log-folder data-log-folder-web className={hero ? 'w-full max-w-2xl space-y-2' : 'mt-1.5 space-y-1'}>
+      <input
+        ref={el => {
+          ref.current = el;
+          if (el) {
+            el.setAttribute('webkitdirectory', '');
+            el.setAttribute('directory', '');
+          }
+        }}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={e => {
+          onPick(e.target.files);
+          e.target.value = '';
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => ref.current?.click()}
+        disabled={busy}
+        title={`폴더 선택 창에서 아래 Log Data 폴더를 고르면 그 안의 CSV·Excel Log를 모두 불러옵니다 (이미 등록된 파일은 건너뜀)\n${DEFAULT_LOG_DIR}`}
+        className={`w-full flex items-center justify-center gap-1.5 rounded-lg font-bold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 transition-colors cursor-pointer ${
+          hero ? 'py-3 text-[14px] rounded-xl' : 'py-1 text-[10.5px]'
+        }`}
+      >
+        {busy ? <RefreshCw className={`${hero ? 'w-4 h-4' : 'w-3.5 h-3.5'} animate-spin`} /> : <FolderOpen className={hero ? 'w-4 h-4' : 'w-3.5 h-3.5'} />}
+        Q 드라이브 Log 폴더 선택
+      </button>
+      <div className={`text-[#64748B] truncate ${hero ? 'text-[12px]' : 'text-[9.5px]'}`} title={DEFAULT_LOG_DIR}>
+        폴더 선택 창에서 고를 곳: {DEFAULT_LOG_DIR}
+      </div>
+      {msg && (
+        <div data-log-folder-msg title={msg.detail} className={`px-1.5 py-0.5 rounded-md border leading-snug ${toneCls} ${hero ? 'text-[12px]' : 'text-[10px]'}`}>
           {msg.text}
           {msg.detail && <span className="opacity-70"> (마우스를 올리면 목록)</span>}
         </div>
