@@ -186,9 +186,55 @@ const WebFolderPicker: React.FC<Props> = ({ loadedNames, onUpload, variant = 'co
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: 'ok' | 'warn' | 'err'; text: string; detail?: string } | null>(null);
+  const [savedName, setSavedName] = useState<string | null>(null);
   const hero = variant === 'hero';
+  const canHandle = fsAccessOk();
 
-  const onPick = async (list: FileList | null) => {
+  useEffect(() => {
+    if (!canHandle) return;
+    idbGet().then(h => setSavedName(h?.name ?? null)).catch(() => undefined);
+  }, [canHandle]);
+
+  /** 폴더 안 Log 파일 (하위 폴더 제외) */
+  const filesOf = async (dir: DirHandle): Promise<File[]> => {
+    const out: File[] = [];
+    for await (const h of dir.values()) {
+      if (h.kind === 'file' && LOG_EXT.test(h.name)) out.push(await (h as FileHandle).getFile());
+    }
+    return out;
+  };
+
+  /** 한 번 고른 폴더를 기억 → 다음부터는 '허용'만 누르면 바로 불러옴 */
+  const pickWithHandle = async (forceNew: boolean) => {
+    let dir = forceNew ? null : await idbGet().catch(() => null);
+    if (dir) {
+      const ok = (await dir.queryPermission?.({ mode: 'read' })) === 'granted' || (await dir.requestPermission?.({ mode: 'read' })) === 'granted';
+      if (!ok) dir = null;
+    }
+    if (!dir) {
+      dir = await (window as unknown as { showDirectoryPicker: (o: object) => Promise<DirHandle> }).showDirectoryPicker({ id: 'pecvd-logdata', mode: 'read' });
+      await idbSet(dir).catch(() => undefined);
+      setSavedName(dir.name);
+    }
+    await onPick(await filesOf(dir));
+  };
+
+  const start = async (forceNew = false) => {
+    if (!canHandle) {
+      ref.current?.click();
+      return;
+    }
+    try {
+      await pickWithHandle(forceNew);
+    } catch (err) {
+      const name = (err as Error)?.name;
+      if (name === 'AbortError') return; // 사용자가 취소
+      // 이 화면에서 폴더 기억 기능을 쓸 수 없으면 기존 폴더 선택 창으로
+      ref.current?.click();
+    }
+  };
+
+  const onPick = async (list: FileList | File[] | null) => {
     if (!list || !list.length) return;
     setBusy(true);
     setMsg(null);
@@ -245,7 +291,7 @@ const WebFolderPicker: React.FC<Props> = ({ loadedNames, onUpload, variant = 'co
       />
       <button
         type="button"
-        onClick={() => ref.current?.click()}
+        onClick={() => start(false)}
         disabled={busy}
         title={`폴더 선택 창에서 아래 Log Data 폴더를 고르면 그 안의 CSV·Excel Log를 모두 불러옵니다 (이미 등록된 파일은 건너뜀)\n${DEFAULT_LOG_DIR}`}
         className={`w-full flex items-center justify-center gap-1.5 rounded-lg font-bold text-white bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 transition-colors cursor-pointer ${
@@ -256,7 +302,30 @@ const WebFolderPicker: React.FC<Props> = ({ loadedNames, onUpload, variant = 'co
         Q 드라이브 Log 폴더 선택
       </button>
       <div className={`text-[#64748B] truncate ${hero ? 'text-[12px]' : 'text-[9.5px]'}`} title={DEFAULT_LOG_DIR}>
-        폴더 선택 창에서 고를 곳: {DEFAULT_LOG_DIR}
+        {savedName ? (
+          <>
+            기억한 폴더: <b className="text-[#334155]">{savedName}</b>{' '}
+            <button type="button" onClick={() => start(true)} className="font-semibold text-[#2563EB] hover:underline cursor-pointer">
+              다른 폴더
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(DEFAULT_LOG_DIR).then(
+                  () => setMsg({ tone: 'ok', text: '경로를 복사했습니다. 폴더 선택 창 위 주소창에 붙여넣고(Ctrl+V) Enter를 누르세요.' }),
+                  () => undefined,
+                );
+              }}
+              className="font-semibold text-[#2563EB] hover:underline cursor-pointer"
+            >
+              경로 복사
+            </button>{' '}
+            → 폴더 선택 창 위 주소창에 붙여넣고 Enter · {DEFAULT_LOG_DIR}
+          </>
+        )}
       </div>
       {msg && (
         <div data-log-folder-msg title={msg.detail} className={`px-1.5 py-0.5 rounded-md border leading-snug ${toneCls} ${hero ? 'text-[12px]' : 'text-[10px]'}`}>
@@ -266,4 +335,47 @@ const WebFolderPicker: React.FC<Props> = ({ loadedNames, onUpload, variant = 'co
       )}
     </div>
   );
+};
+
+/* ---- 폴더 기억 (브라우저 File System Access + IndexedDB) ---- */
+type FileHandle = { kind: 'file'; name: string; getFile: () => Promise<File> };
+type DirHandle = {
+  kind: 'directory';
+  name: string;
+  values: () => AsyncIterable<FileHandle | { kind: 'directory'; name: string }>;
+  queryPermission?: (o: { mode: 'read' }) => Promise<string>;
+  requestPermission?: (o: { mode: 'read' }) => Promise<string>;
+};
+const fsAccessOk = () => {
+  try {
+    // 다른 사이트 안에 끼워진 화면(iframe)에서는 폴더 선택 API가 막힘
+    return typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function' && window.self === window.top;
+  } catch {
+    return false;
+  }
+};
+const IDB = 'pecvd-log-folder';
+const idbOpen = () =>
+  new Promise<IDBDatabase>((res, rej) => {
+    const r = indexedDB.open(IDB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('h');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+const idbGet = async (): Promise<DirHandle | null> => {
+  const db = await idbOpen();
+  return new Promise(res => {
+    const q = db.transaction('h').objectStore('h').get('logdir');
+    q.onsuccess = () => res((q.result as DirHandle) ?? null);
+    q.onerror = () => res(null);
+  });
+};
+const idbSet = async (h: DirHandle) => {
+  const db = await idbOpen();
+  return new Promise<void>((res, rej) => {
+    const t = db.transaction('h', 'readwrite');
+    t.objectStore('h').put(h, 'logdir');
+    t.oncomplete = () => res();
+    t.onerror = () => rej(t.error);
+  });
 };
