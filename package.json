@@ -65,6 +65,7 @@
       "dist/**/*",
       "!dist/assets/aistudio/**",
       "main.cjs",
+      "preload.cjs",
       "build/**/*",
       "!node_modules/**/*"
     ]

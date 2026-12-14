@@ -6,6 +6,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { TopNav } from './components/TopNav';
 import { FileUploadScreen } from './components/FileUploadScreen';
+import type { UploadReport } from './utils/desktopBridge';
 import { IntegratedDashboard } from './components/IntegratedDashboard';
 import { TrendTab } from './components/TrendTab';
 import { RawDataTab } from './components/RawDataTab';
@@ -106,28 +107,37 @@ function AppContent() {
   }, [results.length, selectedRunIdx]);
 
   // Handle Raw Log file uploads (supports .csv, .xlsx, .xls individually or batch, unlimited N files)
-  const handleUploadRawFiles = async (uploaded: FileList | File[]) => {
+  const handleUploadRawFiles = async (uploaded: FileList | File[]): Promise<UploadReport> => {
     setIsProcessing(true);
     setErrorMessage(null);
+    const failed: UploadReport['failed'] = [];
+    const parsedList: ParsedLogFile[] = [];
     try {
       const fileList = Array.from(uploaded);
-      const parsedList: ParsedLogFile[] = [];
-
+      // 파일마다 따로 처리: 하나가 실패해도 나머지는 계속 등록
       for (const file of fileList) {
-        const parsedFiles = await parseRawLogFile(file);
-        parsedList.push(...parsedFiles);
+        try {
+          const parsedFiles = await parseRawLogFile(file);
+          parsedList.push(...parsedFiles);
+        } catch (err: any) {
+          failed.push({ name: file.name, error: String(err?.message || err) });
+        }
       }
 
       // Progressively append new files to the list without any cap!
       parsedList.forEach(f => {
         if (!uploadSeqRef.current.has(f.id)) uploadSeqRef.current.set(f.id, uploadCounterRef.current++);
       });
-      setFiles(prev => [...prev, ...parsedList]);
-    } catch (err: any) {
-      setErrorMessage(`파일 처리 오류: ${err.message || err}`);
+      if (parsedList.length) setFiles(prev => [...prev, ...parsedList]);
+      if (failed.length) {
+        setErrorMessage(
+          `파일 처리 오류 (${failed.length}개): ` + failed.map(f => `${f.name} - ${f.error}`).join(' / '),
+        );
+      }
     } finally {
       setIsProcessing(false);
     }
+    return { added: parsedList.length, failed };
   };
 
   // Handle CTCL Matrix file upload (.xlsx / .xlsm)

@@ -1,3 +1,5 @@
+import { LogFolderLoader } from './LogFolderLoader';
+import type { UploadReport } from '../utils/desktopBridge';
 import { toYYMMDD } from '../utils/dateFormat';
 import React, { useRef, useState, useEffect } from 'react';
 import { displayRecipeName } from '../utils/recipeName';
@@ -31,7 +33,7 @@ interface LeftRunSidebarProps {
   onSelectRunIdx: (idx: number | null) => void;
   isCollapsed: boolean;
   onToggleCollapse: () => void;
-  onUploadRawFiles: (files: FileList | File[]) => void;
+  onUploadRawFiles: (files: FileList | File[]) => Promise<UploadReport>;
   onUploadCtclFile: (file: File) => void;
   onRemoveFile: (fileId: string) => void;
   onClearAllFiles: () => void;
@@ -377,7 +379,7 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
           <>
             {!isCollapsed ? (
               <div
-                className="px-1.5 py-1.5 border-b border-slate-300 bg-[#E6EBF1] flex items-center gap-1.5"
+                className="px-1.5 py-1.5 border-b border-slate-300 bg-[#E6EBF1] flex flex-wrap items-center gap-x-1.5"
                 onDragOver={e => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -415,6 +417,10 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
+                {/* EXE 전용: Q 드라이브 Log 폴더 한 번에 불러오기 */}
+                <div className="basis-full min-w-0">
+                  <LogFolderLoader loadedNames={files.map(f => f.fileName)} onUpload={onUploadRawFiles} />
+                </div>
               </div>
             ) : (
               /* Collapsed Mini Action Icons with Drop Support */
