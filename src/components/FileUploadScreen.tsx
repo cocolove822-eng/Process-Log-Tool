@@ -47,7 +47,7 @@ export const FileUploadScreen: React.FC<FileUploadScreenProps> = ({
         ref={rawInputRef}
         type="file"
         multiple
-        accept=".csv,.xlsx,.xls,.xlsm,.txt,.zip"
+        accept=".csv,.xlsx,.xls,.xlsm,.txt"
         className="hidden"
         onChange={e => {
           if (e.target.files && e.target.files.length > 0) {
@@ -107,7 +107,7 @@ export const FileUploadScreen: React.FC<FileUploadScreenProps> = ({
           <div className="w-full max-w-xs space-y-2 text-left bg-[#F8FAFC] p-3.5 rounded-xl border border-[#E2E8F0] text-[11px] text-[#475569] mb-4">
             <div className="flex items-center gap-2 text-[#0F172A] font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB]" />
-              <span>CSV·Excel 파일 또는 <b>zip 파일 통째로</b> 등록 가능 (zip 안 Log 자동 등록)</span>
+              <span>개별 .csv 파일 1개씩 순차 등록 가능</span>
             </div>
             <div className="flex items-center gap-2 text-[#0F172A] font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB]" />

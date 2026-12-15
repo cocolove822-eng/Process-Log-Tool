@@ -206,7 +206,7 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
         ref={rawInputRef}
         type="file"
         multiple
-        accept=".csv,.xlsx,.xls,.xlsm,.txt,.zip"
+        accept=".csv,.xlsx,.xls,.xlsm,.txt"
         className="hidden"
         onChange={e => {
           if (e.target.files && e.target.files.length > 0) {
@@ -399,7 +399,7 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
                       ? 'bg-blue-50 border-[#2563EB] text-[#2563EB]'
                       : 'bg-white border-slate-400 text-[#334155] hover:border-[#2563EB] hover:text-[#2563EB]'
                   }`}
-                  title="엑셀(.xlsx)·CSV 파일 또는 zip 파일(안의 Log 자동 등록)을 클릭해 추가하거나, 이곳(또는 사이드바)으로 끌어다 놓으세요"
+                  title="엑셀(.xlsx) 또는 CSV 파일을 클릭해 추가하거나, 이곳(또는 사이드바)으로 끌어다 놓으세요"
                 >
                   <Upload className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">{isDraggingRun ? '파일을 놓으세요' : 'Log Data 추가'}</span>

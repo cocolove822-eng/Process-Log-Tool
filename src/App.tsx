@@ -6,7 +6,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { TopNav } from './components/TopNav';
 import { FileUploadScreen } from './components/FileUploadScreen';
-import { isZipName, readZip } from './utils/zipReader';
 import { IntegratedDashboard } from './components/IntegratedDashboard';
 import { TrendTab } from './components/TrendTab';
 import { RawDataTab } from './components/RawDataTab';
@@ -106,8 +105,7 @@ function AppContent() {
     }
   }, [results.length, selectedRunIdx]);
 
-  // Handle Raw Log file uploads (.csv / .xlsx / .xls / .zip, 여러 개 한 번에)
-  // - zip: 안에 든 CSV·Excel Log를 모두 꺼내 등록 (CTCL Matrix · 임시 파일 · 하위 폴더 이름과 무관하게 Log 확장자만)
+  // Handle Raw Log file uploads (.csv / .xlsx / .xls, 여러 개 한 번에)
   // - 파일마다 따로 처리: 하나가 실패해도 나머지는 등록하고, 실패한 파일은 맨 위에 표시
   const handleUploadRawFiles = async (uploaded: FileList | File[]) => {
     setIsProcessing(true);
@@ -115,28 +113,7 @@ function AppContent() {
     const failed: string[] = [];
     const parsedList: ParsedLogFile[] = [];
     try {
-      const fileList: File[] = [];
-      for (const file of Array.from(uploaded)) {
-        if (!isZipName(file.name)) {
-          fileList.push(file);
-          continue;
-        }
-        try {
-          const entries = await readZip(
-            await file.arrayBuffer(),
-            (path, name) =>
-              /\.(csv|xlsx|xls|xlsm)$/i.test(name) &&
-              !name.startsWith('~$') &&
-              !name.startsWith('.') &&
-              !path.startsWith('__MACOSX/') &&
-              !/ctcl/i.test(name),
-          );
-          if (!entries.length) failed.push(`${file.name} - zip 안에 CSV·Excel Log가 없습니다`);
-          entries.forEach(en => fileList.push(new File([en.data as BlobPart], en.name, { lastModified: file.lastModified })));
-        } catch (err: any) {
-          failed.push(`${file.name} - ${err?.message || err}`);
-        }
-      }
+      const fileList: File[] = Array.from(uploaded);
 
       for (const file of fileList) {
         try {
