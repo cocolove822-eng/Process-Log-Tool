@@ -28,7 +28,19 @@ jobs:
           Copy-Item resources/icon.ico build/icon.ico -Force
           Copy-Item resources/icon.png build/icon.png -Force
 
-      - run: npx electron-builder --win portable --x64 --publish never
+      # portable(EXE 하나) + dir(풀린 폴더) 함께 빌드
+      - run: npx electron-builder --win portable dir --x64 --publish never
+
+      # 폴더형: Temp에 풀지 않고 그 자리에서 실행 (회사 보안으로 portable이 막힐 때 사용)
+      - name: Folder build
+        shell: pwsh
+        run: |
+          $dst = "release/folder/PECVD_Log_Tool"
+          New-Item -ItemType Directory -Force release/folder | Out-Null
+          Copy-Item release/win-unpacked $dst -Recurse
+          Rename-Item "$dst/PECVD Process Log Tool.exe" "PECVD_Log_Tool.exe"
+          Set-Content "$dst/실행방법.txt" "이 폴더를 통째로 원하는 곳에 두고 PECVD_Log_Tool.exe 를 실행하세요. 폴더 안 다른 파일을 지우거나 EXE만 따로 옮기면 실행되지 않습니다." -Encoding UTF8
+          Get-ChildItem $dst | Select-Object Name, Length
 
       - name: SHA256
         shell: pwsh
@@ -44,3 +56,9 @@ jobs:
             release/SHA256.txt
           retention-days: 90
           compression-level: 0
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PECVD_Log_Tool_폴더형
+          path: release/folder/
+          retention-days: 90
