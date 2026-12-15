@@ -6,6 +6,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { TopNav } from './components/TopNav';
 import { FileUploadScreen } from './components/FileUploadScreen';
+import { isZipName, readZip } from './utils/zipReader';
 import { IntegratedDashboard } from './components/IntegratedDashboard';
 import { TrendTab } from './components/TrendTab';
 import { RawDataTab } from './components/RawDataTab';
@@ -105,26 +106,56 @@ function AppContent() {
     }
   }, [results.length, selectedRunIdx]);
 
-  // Handle Raw Log file uploads (supports .csv, .xlsx, .xls individually or batch, unlimited N files)
+  // Handle Raw Log file uploads (.csv / .xlsx / .xls / .zip, 여러 개 한 번에)
+  // - zip: 안에 든 CSV·Excel Log를 모두 꺼내 등록 (CTCL Matrix · 임시 파일 · 하위 폴더 이름과 무관하게 Log 확장자만)
+  // - 파일마다 따로 처리: 하나가 실패해도 나머지는 등록하고, 실패한 파일은 맨 위에 표시
   const handleUploadRawFiles = async (uploaded: FileList | File[]) => {
     setIsProcessing(true);
     setErrorMessage(null);
+    const failed: string[] = [];
+    const parsedList: ParsedLogFile[] = [];
     try {
-      const fileList = Array.from(uploaded);
-      const parsedList: ParsedLogFile[] = [];
+      const fileList: File[] = [];
+      for (const file of Array.from(uploaded)) {
+        if (!isZipName(file.name)) {
+          fileList.push(file);
+          continue;
+        }
+        try {
+          const entries = await readZip(
+            await file.arrayBuffer(),
+            (path, name) =>
+              /\.(csv|xlsx|xls|xlsm)$/i.test(name) &&
+              !name.startsWith('~$') &&
+              !name.startsWith('.') &&
+              !path.startsWith('__MACOSX/') &&
+              !/ctcl/i.test(name),
+          );
+          if (!entries.length) failed.push(`${file.name} - zip 안에 CSV·Excel Log가 없습니다`);
+          entries.forEach(en => fileList.push(new File([en.data as BlobPart], en.name, { lastModified: file.lastModified })));
+        } catch (err: any) {
+          failed.push(`${file.name} - ${err?.message || err}`);
+        }
+      }
 
       for (const file of fileList) {
-        const parsedFiles = await parseRawLogFile(file);
-        parsedList.push(...parsedFiles);
+        try {
+          const parsedFiles = await parseRawLogFile(file);
+          parsedList.push(...parsedFiles);
+        } catch (err: any) {
+          const m = String(err?.message || err);
+          failed.push(`${file.name} - ${/[가-힣]/.test(m) ? m : '공정 Log 형식이 아니거나 읽을 수 없는 파일'}`);
+        }
       }
 
       // Progressively append new files to the list without any cap!
       parsedList.forEach(f => {
         if (!uploadSeqRef.current.has(f.id)) uploadSeqRef.current.set(f.id, uploadCounterRef.current++);
       });
-      setFiles(prev => [...prev, ...parsedList]);
-    } catch (err: any) {
-      setErrorMessage(`파일 처리 오류: ${err.message || err}`);
+      if (parsedList.length) setFiles(prev => [...prev, ...parsedList]);
+      if (failed.length) {
+        setErrorMessage(`등록하지 못한 파일 ${failed.length}개${parsedList.length ? ` (나머지 ${parsedList.length}개는 등록됨)` : ''}: ${failed.join(' / ')}`);
+      }
     } finally {
       setIsProcessing(false);
     }
@@ -198,6 +229,14 @@ function AppContent() {
       {/* Main Content Area */}
       {files.length === 0 ? (
         <main className="flex-1 max-w-[1920px] w-full mx-auto p-4 lg:p-6 space-y-4">
+          {errorMessage && (
+            <div data-upload-error className="max-w-4xl mx-auto p-3 bg-[#FEE2E2] border border-[#FECACA] text-[#DC2626] text-xs rounded-2xl flex items-start justify-between gap-2 shadow-xs">
+              <span className="font-semibold break-all">{errorMessage}</span>
+              <button onClick={() => setErrorMessage(null)} className="shrink-0 text-[#DC2626] hover:text-[#991B1B] text-xs font-bold cursor-pointer">
+                닫기
+              </button>
+            </div>
+          )}
           <FileUploadScreen
             ctclMatrix={ctclMatrix}
             settings={settings}
