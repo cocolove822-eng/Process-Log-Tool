@@ -165,6 +165,9 @@ export function checkSequence(file: ParsedLogFile, depoStepsIn: number[]): Seque
     num(r.tvPressureSet) > 0 && (!textMode || /press/i.test(r.tvCtrlMode ?? ''));
   // 시간: 경과 시간(elapsedSec) 기준 — 일부 Log는 시각이 '분:초'만 있어 timestamp를 못 읽음
   const tSec = (r: RawLogRow, ref: RawLogRow) => Math.round((num(r.elapsedSec) - num(ref.elapsedSec)) * 100) / 100;
+  /** A가 B보다 확실히 먼저인가: Log 행 순서와 시간이 모두 앞설 때만 (시각이 틀어진 Log에서도 행 순서가 뒤면 먼저로 보지 않음) */
+  const earlier = (iA: number, tA: number | null, iB: number, tB: number | null) =>
+    iA >= 0 && iB >= 0 && tA !== null && tB !== null && iA < iB && tA < tB - SAME_ROW_SEC;
   const firstIdx = (s: number) => rows.findIndex(r => r.step === s);
   const lastIdx = (s: number) => {
     for (let i = rows.length - 1; i >= 0; i--) if (rows[i].step === s) return i;
@@ -288,18 +291,20 @@ export function checkSequence(file: ParsedLogFile, depoStepsIn: number[]): Seque
   const mkOrder = (refIdx: number, list: OrderIn[]): OrderStep[] => {
     const ref = rows[refIdx];
     let prevT: number | null = null;
+    let prevI = -1;
     let prevLabel = '';
     return list.map(s => {
       const idxs = Array.isArray(s.idx) ? s.idx : [s.idx];
       const ts = idxs.map(i => (i >= 0 && i < rows.length ? tSec(rows[i], ref) : null));
       const found = ts.every(t => t !== null);
       const tMain = found ? Math.max(...(ts as number[])) : null;
+      const iMain = found ? Math.max(...idxs) : -1;
       let verdict: Verdict;
       let note: string;
       if (!found) {
         verdict = 'warn';
         note = '찾지 못함';
-      } else if (prevT !== null && tMain! < prevT - SAME_ROW_SEC) {
+      } else if (prevT !== null && earlier(iMain, tMain, prevI, prevT)) {
         verdict = 'fail';
         note = `${prevLabel}보다 먼저`;
       } else {
@@ -310,6 +315,7 @@ export function checkSequence(file: ParsedLogFile, depoStepsIn: number[]): Seque
       if (s.note !== undefined) note = s.note;
       if (found) {
         prevT = tMain;
+        prevI = iMain;
         prevLabel = s.label;
       }
       return {
@@ -356,7 +362,7 @@ export function checkSequence(file: ParsedLogFile, depoStepsIn: number[]): Seque
         it.evidence = it.kind === 'rsd' ? rsdEv : sgEv;
       });
     if (sg === true) {
-      if (a.sihT === null || (a.rfOffT !== null && a.sihT > a.rfOffT + SAME_ROW_SEC)) {
+      if (a.sihT === null || earlier(a.rfOffIdx, a.rfOffT, a.sihIdx, a.sihT)) {
         out.push({ kind: 'sg', verdict: 'fail', text: 'SiH4가 RF Off 전에 꺼지지 않았습니다 (Specific Gas 동작 없음)' });
       } else if (a.rsdT === null) {
         out.push({ kind: 'sg', verdict: 'fail', text: `SiH4는 ${fmtT(a.sihT)}에 꺼졌지만 RF가 RSD로 낮아지지 않았습니다` });
@@ -381,14 +387,14 @@ export function checkSequence(file: ParsedLogFile, depoStepsIn: number[]): Seque
         }
       }
     } else if (sg === false) {
-      if (a.sihT !== null && a.rfOffT !== null && a.sihT < a.rfOffT - SAME_ROW_SEC) {
+      if (earlier(a.sihIdx, a.sihT, a.rfOffIdx, a.rfOffT)) {
         out.push({ kind: 'sg', verdict: 'warn', text: `Specific Gas 꺼짐인데 SiH4가 RF Off보다 먼저(${fmtT(a.sihT)}) 꺼졌습니다` });
       } else {
         out.push({ kind: 'sg', verdict: 'ok', text: 'Specific Gas 꺼짐: SiH4가 RF Off 전까지 유지' });
       }
     } else {
       // 설정 열 없음: 실제 동작만 알려 줌
-      const acted = a.sihT !== null && a.rsdT !== null && Math.abs(a.sihT - a.rsdT) <= SG_PAIR_WARN && (a.rfOffT === null || a.sihT <= a.rfOffT + SAME_ROW_SEC);
+      const acted = a.sihT !== null && a.rsdT !== null && Math.abs(a.sihT - a.rsdT) <= SG_PAIR_WARN && !earlier(a.rfOffIdx, a.rfOffT, a.sihIdx, a.sihT);
       out.push({
         kind: 'sg',
         verdict: 'warn',
@@ -429,10 +435,10 @@ export function checkSequence(file: ParsedLogFile, depoStepsIn: number[]): Seque
     const [g, p, rf] = ev.map(e => e.t);
     if (g === null || p === null || rf === null) {
       items.push({ kind: 'sequence', verdict: 'warn', text: `시작 동작을 모두 찾지 못했습니다 (${ev.filter(e => e.t === null).map(e => e.label).join(', ')})` });
-    } else if (g <= p + SAME_ROW_SEC && p <= rf + SAME_ROW_SEC) {
+    } else if (!earlier(pOnIdx, p, gasOnIdx, g) && !earlier(rfOnIdx, rf, pOnIdx, p)) {
       items.push({ kind: 'sequence', verdict: 'ok', text: `Gas On → 압력 제어 On → RF On 순서 정상` });
     } else {
-      const bad = g > p + SAME_ROW_SEC ? `Gas On(${fmtT(g)})이 압력 제어 On(${fmtT(p)})보다 늦습니다` : `압력 제어 On(${fmtT(p)})이 RF On(${fmtT(rf)})보다 늦습니다`;
+      const bad = earlier(pOnIdx, p, gasOnIdx, g) ? `Gas On(${fmtT(g)})이 압력 제어 On(${fmtT(p)})보다 늦습니다` : `압력 제어 On(${fmtT(p)})이 RF On(${fmtT(rf)})보다 늦습니다`;
       items.push({ kind: 'sequence', verdict: 'fail', text: bad });
     }
     items.forEach(
@@ -605,9 +611,9 @@ export function checkSequence(file: ParsedLogFile, depoStepsIn: number[]): Seque
       if (gasOffT !== null) events.push({ label: 'Gas Off', t: gasOffT });
       if (a.rfOffT === null || pOffT === null || gasOffT === null) {
         items.push({ kind: 'sequence', verdict: 'warn', text: `끝 동작을 모두 찾지 못했습니다 (${[a.rfOffT === null && 'RF Off', pOffT === null && '압력 제어 Off', gasOffT === null && 'Gas Off'].filter(Boolean).join(', ')})` });
-      } else if (pOffT < a.rfOffT - SAME_ROW_SEC) {
+      } else if (earlier(pOffIdx, pOffT, a.rfOffIdx, a.rfOffT)) {
         items.push({ kind: 'sequence', verdict: 'fail', text: `압력 제어 Off(${fmtT(pOffT)})가 RF Off(${fmtT(a.rfOffT)})보다 먼저입니다` });
-      } else if (gasOffT < pOffT - SAME_ROW_SEC) {
+      } else if (earlier(gasOffIdx, gasOffT, pOffIdx, pOffT)) {
         items.push({ kind: 'sequence', verdict: 'fail', text: `Gas Off(${fmtT(gasOffT)})가 압력 제어 Off(${fmtT(pOffT)})보다 먼저입니다` });
       } else {
         items.push({

@@ -1,3 +1,4 @@
+import { elapsedFromTimes } from './timeAxis';
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
 import { HeaterChannelDef, LogMetadata, ParsedLogFile, RawLogRow, StepSummary } from '../types/pecvd';
@@ -35,7 +36,7 @@ export function parseTimeStrToMs(timeStr: string): number {
   const trimmed = timeStr.trim();
   
   // Format: YYYYMMDD HH:MM:SS.mmm
-  const compactMatch = trimmed.match(/^(\d{4})(\d{2})(\d{2})\s+(\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))?$/);
+  const compactMatch = trimmed.match(/^(\d{4})(\d{2})(\d{2})\s+(\d{1,2}):(\d{1,2}):(\d{1,2})(?:\.(\d+))?$/);
   if (compactMatch) {
     const [, y, m, d, hh, mm, ss, ms] = compactMatch;
     const date = new Date(
@@ -51,7 +52,7 @@ export function parseTimeStrToMs(timeStr: string): number {
   }
 
   // Format: YYYY-MM-DD HH:MM:SS.mmm
-  const stdMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))?$/);
+  const stdMatch = trimmed.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\s+(\d{1,2}):(\d{1,2}):(\d{1,2})(?:\.(\d+))?$/);
   if (stdMatch) {
     const [, y, m, d, hh, mm, ss, ms] = stdMatch;
     const date = new Date(
@@ -67,7 +68,7 @@ export function parseTimeStrToMs(timeStr: string): number {
   }
 
   // Format: HH:MM:SS.mmm
-  const timeOnlyMatch = trimmed.match(/^(\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))?$/);
+  const timeOnlyMatch = trimmed.match(/^(\d{1,2}):(\d{1,2}):(\d{1,2})(?:\.(\d+))?$/);
   if (timeOnlyMatch) {
     const [, hh, mm, ss, ms] = timeOnlyMatch;
     return (
@@ -910,6 +911,10 @@ export function parseRawLogCsv(csvContent: string, fileName: string): ParsedLogF
 
     rows.push(rowObj);
   }
+
+  // 경과 시간: 시각이 뒤로 튀거나 못 읽은 행·자정 넘김까지 보정해 늘 앞으로만 가게
+  const elapsed = elapsedFromTimes(rows.map(r => r.timeStr ?? ''), rows.map(r => r.rowIndex));
+  rows.forEach((r, i) => (r.elapsedSec = elapsed[i]));
 
   // Calculate Steps Summary
   const stepMap = new Map<number, { name: string; count: number; minSec: number; maxSec: number; maxStepAllTime: number }>();
