@@ -1,5 +1,3 @@
-import { LogFolderLoader } from './LogFolderLoader';
-import type { UploadReport } from '../utils/desktopBridge';
 import React, { useRef } from 'react';
 import {
   Upload,
@@ -13,7 +11,7 @@ import { HIRUJA_SYMBOL_PNG } from '../assets/hirujaLogo';
 interface FileUploadScreenProps {
   ctclMatrix: CTCLMatrixData | null;
   settings: AnalyzerSettings;
-  onUploadRawFiles: (files: FileList | File[]) => Promise<UploadReport>;
+  onUploadRawFiles: (files: FileList | File[]) => void;
   onUploadCtclFile: (file: File) => void;
   onUpdateSettings: (newSettings: AnalyzerSettings) => void;
 }
@@ -84,11 +82,6 @@ export const FileUploadScreen: React.FC<FileUploadScreenProps> = ({
           분석할 설비 공정 Raw Log(CSV)와 Matcher CTCL Matrix(Excel)를 등록하면
           공정 조건, 시퀀스 타이밍, RF 특성 및 편차를 브라우저 내에서 즉시 자동 분석합니다.
         </p>
-      </div>
-
-      {/* EXE 전용: Q 드라이브 Log 폴더 한 번에 불러오기 */}
-      <div className="w-full flex justify-center mb-6">
-        <LogFolderLoader loadedNames={[]} onUpload={files => onUploadRawFiles(files)} variant="hero" />
       </div>
 
       {/* Upload Dropzones Grid (Clean White Cards with Slate Borders) */}
