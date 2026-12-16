@@ -970,6 +970,32 @@ export function parseRawLogCsv(csvContent: string, fileName: string): ParsedLogF
  * 2. Single Excel files (.xlsx, .xls) containing 1 recipe run per file
  * 3. Multi-sheet Excel files containing multiple runs
  */
+/**
+ * 엑셀의 날짜·시각 칸은 표시 형식대로 읽으면 소수 초가 사라지고,
+ * 59.5초 이상이 분 올림 없이 '00'초로 바뀌는 문제가 있음 → 원래 숫자 값에서 ms까지 직접 글자로 바꿔 둠
+ */
+function keepExcelTimePrecision(sheet: XLSX.WorkSheet, date1904: boolean) {
+  const p2 = (n: number, w = 2) => String(n).padStart(w, '0');
+  for (const key of Object.keys(sheet)) {
+    if (key[0] === '!') continue;
+    const cell = sheet[key] as XLSX.CellObject;
+    if (!cell || cell.t !== 'n' || typeof cell.v !== 'number') continue;
+    const shown = typeof cell.w === 'string' ? cell.w : '';
+    if (!/\d{1,2}:\d{2}/.test(shown)) continue; // 시각으로 표시되는 칸만
+    const serial = cell.v;
+    const totalMs = Math.round(serial * 86400000);
+    let text: string;
+    if (serial < 1) {
+      const ms = ((totalMs % 86400000) + 86400000) % 86400000;
+      text = `${p2(Math.floor(ms / 3600000))}:${p2(Math.floor(ms / 60000) % 60)}:${p2(Math.floor(ms / 1000) % 60)}.${p2(ms % 1000, 3)}`;
+    } else {
+      const d = new Date(totalMs - (date1904 ? 24107 : 25569) * 86400000);
+      text = `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}.${p2(d.getUTCMilliseconds(), 3)}`;
+    }
+    sheet[key] = { t: 's', v: text, w: text };
+  }
+}
+
 export async function parseRawLogFile(file: File): Promise<ParsedLogFile[]> {
   const ext = file.name.split('.').pop()?.toLowerCase();
   
@@ -987,6 +1013,7 @@ export async function parseRawLogFile(file: File): Promise<ParsedLogFile[]> {
       const sheet = workbook.Sheets[sheetName];
       if (!sheet) continue;
 
+      keepExcelTimePrecision(sheet, !!workbook.Workbook?.WBProps?.date1904);
       const csvString = XLSX.utils.sheet_to_csv(sheet);
       if (csvString.trim().length > 30) {
         const displayName = workbook.SheetNames.length > 1
