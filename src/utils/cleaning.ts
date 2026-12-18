@@ -45,6 +45,19 @@ export interface ClnEvent {
   stepName: string;
 }
 
+export interface ClnOrderStep {
+  label: string;
+  row: number | null;
+  t: number | null;
+  verdict: ClnVerdict;
+  note: string;
+}
+export interface ClnOrder {
+  verdict: ClnVerdict;
+  text: string;
+  order: ClnOrderStep[];
+}
+
 export interface CleaningRun {
   fileId: string;
   fileNo: number;
@@ -52,9 +65,10 @@ export interface CleaningRun {
   date: string;
   steps: ClnStepStat[];
   events: ClnEvent[];
-  start: { verdict: ClnVerdict; text: string; order: { label: string; row: number | null; t: number | null }[] };
-  /** 끝 순서: NF3 Off → RPSC On Set Off → RPSC Plasma Off */
-  end: { verdict: ClnVerdict; text: string; order: { label: string; row: number | null; t: number | null }[] };
+  /** 시작 순서: Ar On → RPSC Plasma On → NF3 On */
+  start: ClnOrder;
+  /** 끝 순서 (RPSC End): NF3 Off → RPSC On Set Off → RPSC Plasma Off */
+  end: ClnOrder;
   rpscLogged: boolean;
   plasmaLogged: boolean;
 }
@@ -213,35 +227,55 @@ export function analyzeCleaning(file: ParsedLogFile, fileNo: number): CleaningRu
   ];
   const events = list.filter((e): e is ClnEvent => !!e).sort((a, b) => a.row - b.row);
 
-  // ---- 시작 순서: Ar(점화) On → RPSC Plasma On → NF3 On ----
-  const order = [
-    { label: 'Ar On', i: arOn },
-    { label: 'RPSC Plasma On', i: plasmaOn },
-    { label: 'NF3 On', i: nf3On },
-  ].map(o => ({ label: o.label, row: o.i >= 0 ? rows[o.i].rowIndex : null, t: o.i >= 0 ? round(rows[o.i].elapsedSec - ref, 1) : null }));
-  let start: CleaningRun['start'];
-  if (arOn < 0 || nf3On < 0) start = { verdict: 'warn', text: `${arOn < 0 ? 'Ar On' : 'NF3 On'}을 찾지 못했습니다`, order };
-  else if (plasmaOn < 0) start = { verdict: 'warn', text: 'RPSC Plasma On 신호가 Log에 없어 확인할 수 없습니다', order };
-  else if (plasmaOn < arOn) start = { verdict: 'fail', text: 'RPSC Plasma On이 Ar On보다 먼저입니다', order };
-  else if (nf3On < plasmaOn) start = { verdict: 'fail', text: 'NF3가 RPSC Plasma On보다 먼저 들어갔습니다', order };
-  else start = { verdict: 'ok', text: 'Ar On → RPSC Plasma On → NF3 On 순서 정상', order };
-
-  // ---- 끝 순서: NF3 Off → RPSC On Set Off → RPSC Plasma Off (같은 행은 정상) ----
-  const endOrder = [
-    { label: 'NF3 Off', i: nf3Off },
-    { label: 'RPSC On Set Off', i: rpscOff },
-    { label: 'RPSC Plasma Off', i: plasmaOff },
-  ].map(o => ({ label: o.label, row: o.i >= 0 ? rows[o.i].rowIndex : null, t: o.i >= 0 ? round(rows[o.i].elapsedSec - ref, 1) : null }));
-  const gap = (a: number, b: number) => `${Math.abs(round(rows[b].elapsedSec - rows[a].elapsedSec, 1) ?? 0).toFixed(1)}초`;
-  let end: CleaningRun['end'];
-  const missing = endOrder.filter(o => o.row === null).map(o => o.label);
-  if (nf3Off < 0) end = { verdict: 'warn', text: 'NF3 Off를 찾지 못했습니다', order: endOrder };
-  else if (!kRpscOn || !kPlasma) end = { verdict: 'warn', text: `${!kRpscOn ? 'RPSC On Set' : 'RPSC Plasma ON'} 열이 Log에 없어 확인할 수 없습니다`, order: endOrder };
-  else if (missing.length) end = { verdict: 'warn', text: `${missing.join(', ')}를 찾지 못했습니다`, order: endOrder };
-  else if (rpscOff < nf3Off) end = { verdict: 'fail', text: `RPSC On Set Off가 NF3 Off보다 ${gap(rpscOff, nf3Off)} 먼저입니다`, order: endOrder };
-  else if (plasmaOff < rpscOff) end = { verdict: 'fail', text: `RPSC Plasma Off가 RPSC On Set Off보다 ${gap(plasmaOff, rpscOff)} 먼저입니다`, order: endOrder };
-  else if (plasmaOff < nf3Off) end = { verdict: 'fail', text: `RPSC Plasma Off가 NF3 Off보다 ${gap(plasmaOff, nf3Off)} 먼저입니다`, order: endOrder };
-  else end = { verdict: 'ok', text: 'NF3 Off → RPSC On Set Off → RPSC Plasma Off 순서 정상', order: endOrder };
+  // ---- 순서 판정 (Log 행 순서 기준, 허용 오차 없음 · 같은 행만 정상) ----
+  const mkOrder = (list: { label: string; i: number }[], okText: string): ClnOrder => {
+    const order: ClnOrderStep[] = [];
+    let prev: { label: string; i: number } | null = null;
+    const fails: string[] = [];
+    list.forEach(o => {
+      const base = { label: o.label, row: o.i >= 0 ? rows[o.i].rowIndex : null, t: o.i >= 0 ? round(rows[o.i].elapsedSec - ref, 1) : null };
+      if (o.i < 0) {
+        order.push({ ...base, verdict: 'warn', note: '찾지 못함' });
+        return;
+      }
+      if (!prev) {
+        order.push({ ...base, verdict: 'ok', note: '' });
+      } else {
+        const dt = Math.abs(round(rows[o.i].elapsedSec - rows[prev.i].elapsedSec, 1) ?? 0).toFixed(1);
+        const dr = Math.abs(rows[o.i].rowIndex - rows[prev.i].rowIndex);
+        if (o.i < prev.i) {
+          const note = `${prev.label}보다 ${dt}초 (${dr}행) 먼저`;
+          order.push({ ...base, verdict: 'fail', note });
+          fails.push(`${o.label}가 ${note}`);
+        } else {
+          order.push({ ...base, verdict: 'ok', note: o.i === prev.i ? `${prev.label}와 같은 행` : `${prev.label} 뒤 ${dt}초 (${dr}행)` });
+        }
+      }
+      if (!prev || o.i > prev.i) prev = o;
+    });
+    const missing = order.filter(x => x.row === null).map(x => x.label);
+    if (fails.length) return { verdict: 'fail', text: fails.join(' · '), order };
+    if (missing.length) return { verdict: 'warn', text: `${missing.join(', ')}를 찾지 못했습니다 (Log에 신호가 없거나 꺼지지 않음)`, order };
+    return { verdict: 'ok', text: okText, order };
+  };
+  // 시작: Ar(점화) On → RPSC Plasma On → NF3 On
+  const start = mkOrder(
+    [
+      { label: 'Ar On', i: arOn },
+      { label: 'RPSC Plasma On', i: plasmaOn },
+      { label: 'NF3 On', i: nf3On },
+    ],
+    'Ar On → RPSC Plasma On → NF3 On 순서 정상',
+  );
+  // 끝 (RPSC End): NF3 Off → RPSC On Set Off → RPSC Plasma Off
+  const end = mkOrder(
+    [
+      { label: 'NF3 Off', i: nf3Off },
+      { label: 'RPSC On Set Off', i: kRpscOn ? rpscOff : -1 },
+      { label: 'RPSC Plasma Off', i: kPlasma ? plasmaOff : -1 },
+    ],
+    'NF3 Off → RPSC On Set Off → RPSC Plasma Off 순서 정상',
+  );
 
   return {
     fileId: file.id,

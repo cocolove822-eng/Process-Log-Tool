@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { copyTableToClipboard } from '../utils/exportUtils';
-import { CleaningRun, ClnStepStat, ClnVerdict, clnCondKey } from '../utils/cleaning';
+import { CleaningRun, ClnOrder, ClnStepStat, ClnVerdict, clnCondKey } from '../utils/cleaning';
 
 /** NF3 Cleaning Log 분석 카드 (Process Log와 같은 4묶음: 조건 Set · 실제 값 · Sequence · 추세) */
 
@@ -35,10 +35,10 @@ const VCLS: Record<ClnVerdict, string> = {
 };
 const RANK: Record<ClnVerdict, number> = { na: 0, ok: 1, warn: 2, fail: 3 };
 const worstV = (...vs: ClnVerdict[]) => vs.reduce((a, v) => (RANK[v] > RANK[a] ? v : a), 'na' as ClnVerdict);
-const VTXT: Record<ClnVerdict, string> = { ok: '✓ 정상', warn: '⚠ 확인 필요', fail: '✕ 미적용', na: '-' };
+const VTXT: Record<ClnVerdict, string> = { ok: '✓ 정상', warn: '⚠ 확인 필요', fail: '✕ 이상', na: '-' };
 
-const Badge: React.FC<{ v: ClnVerdict }> = ({ v }) => (
-  <span {...(v === 'warn' || v === 'fail' ? { 'data-issue': '' } : {})} className={`inline-block px-1.5 py-0.5 rounded-md text-[11px] font-bold border ${v === 'ok' ? 'border-[#A7F3D0]' : v === 'na' ? 'border-slate-200' : v === 'warn' ? 'border-[#FED7AA]' : 'border-[#FECACA]'} ${VCLS[v]}`}>
+const Badge: React.FC<{ v: ClnVerdict; count?: boolean }> = ({ v, count = true }) => (
+  <span {...(count && (v === 'warn' || v === 'fail') ? { 'data-issue': '' } : {})} className={`inline-block px-1.5 py-0.5 rounded-md text-[11px] font-bold border ${v === 'ok' ? 'border-[#A7F3D0]' : v === 'na' ? 'border-slate-200' : v === 'warn' ? 'border-[#FED7AA]' : 'border-[#FECACA]'} ${VCLS[v]}`}>
     {VTXT[v]}
   </span>
 );
@@ -180,9 +180,55 @@ export const CleaningActualCard: React.FC<{ runs: CleaningRun[] }> = ({ runs }) 
 // ---------------------------------------------------------------
 // ③ Sequence · Timing
 // ---------------------------------------------------------------
+/** 순서 판정 표 (순서 · 기대 동작 · 실제 시점 · Log 행 · 확인) */
+const OrderBlock: React.FC<{ title: string; expect: string; o: ClnOrder; attr: string }> = ({ title, expect, o, attr }) => (
+  <div {...{ [attr]: o.verdict }} className="border-b border-slate-300">
+    <div className={`px-3 py-1.5 flex items-center gap-2 flex-wrap ${o.verdict === 'fail' ? 'bg-[#FEF2F2]' : o.verdict === 'warn' ? 'bg-[#FFF7ED]' : 'bg-[#F0FDF4]'}`}>
+      <Badge v={o.verdict} />
+      <span className="text-[12px] font-bold text-[#0F172A]">{title}</span>
+      <span className="text-[11px] text-[#475569]">기대: {expect}</span>
+    </div>
+    <table className="w-full border-collapse">
+      <thead>
+        <tr>
+          <th className={`${th} w-[40px]`}>순서</th>
+          <th className={`${th} text-left`}>기대 동작</th>
+          <th className={th}>실제 시점 (s)</th>
+          <th className={th}>Log 행</th>
+          <th className={`${th} text-left`}>확인</th>
+        </tr>
+      </thead>
+      <tbody>
+        {o.order.map((x, k) => (
+          <tr key={x.label} className={x.verdict === 'fail' ? 'bg-[#FEF2F2]' : ''}>
+            <td className={td}>
+              <span className="inline-flex w-5 h-5 items-center justify-center rounded-full bg-[#1E293B] text-white text-[10px] font-bold">{k + 1}</span>
+            </td>
+            <td className={`${td} text-left font-bold`}>{x.label}</td>
+            <td className={`${td} font-bold ${x.verdict === 'fail' ? 'text-[#DC2626]' : 'text-[#2563EB]'}`}>{x.t === null ? '-' : x.t > 0 ? `+${x.t.toFixed(1)}` : x.t.toFixed(1)}</td>
+            <td className={td}>{x.row ?? '-'}</td>
+            <td className={`${td} text-left ${x.verdict === 'fail' ? 'text-[#DC2626] font-bold' : x.verdict === 'warn' ? 'text-[#C2410C] font-bold' : 'text-[#475569]'}`}>
+              {x.verdict === 'ok' ? '✓ ' : x.verdict === 'fail' ? '✕ ' : '⚠ '}
+              {x.note}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <div className={`px-3 py-1 text-[11px] font-semibold ${VCLS[o.verdict]}`}>{o.verdict === 'fail' ? `${title} Sequence 이상: ${o.text}` : o.text}</div>
+  </div>
+);
+
+// ---------------------------------------------------------------
+// ③ Sequence · Timing (카드)
+// ---------------------------------------------------------------
 export const CleaningSeqCard: React.FC<{ runs: CleaningRun[] }> = ({ runs }) => {
-  const headers = ['No.', 'Recipe', '동작', '시점 (첫 Cleaning Step 시작 기준, s)', 'Log 행', 'Step'];
-  const rows: Val[][] = runs.flatMap(run => run.events.map(e => [run.fileNo, run.recipe, e.label, e.t, e.row, `${e.step} ${e.stepName}`]));
+  const headers = ['No.', 'Recipe', '구분', '동작', '시점 (첫 Cleaning Step 시작 기준, s)', 'Log 행', '판정·확인'];
+  const rows: Val[][] = runs.flatMap(run => [
+    ...run.start.order.map(o => [run.fileNo, run.recipe, 'CLN 시작', o.label, o.t, o.row, `${VTXT[o.verdict]} ${o.note}`]),
+    ...run.end.order.map(o => [run.fileNo, run.recipe, 'CLN 끝 (RPSC End)', o.label, o.t, o.row, `${VTXT[o.verdict]} ${o.note}`]),
+    ...run.events.map(e => [run.fileNo, run.recipe, '전체 시점', e.label, e.t, e.row, `Step ${e.step} ${e.stepName}`]),
+  ]);
   return (
     <Card title="Cleaning Sequence · Timing" sub="시작: Ar On → RPSC Plasma On → NF3 On · 끝: NF3 Off → RPSC On Set Off → RPSC Plasma Off" right={<CopyBtn headers={headers} rows={rows} />} attr={{ 'data-cln-seq': '' }}>
       <div className="grid gap-3 xl:grid-cols-2">
@@ -194,17 +240,12 @@ export const CleaningSeqCard: React.FC<{ runs: CleaningRun[] }> = ({ runs }) => 
               </span>
               <span className="text-[11px] text-[#64748B]">{run.date}</span>
               <span className="ml-auto" data-cln-start={run.start.verdict} data-cln-end={run.end.verdict}>
-                <Badge v={worstV(run.start.verdict, run.end.verdict)} />
+                <Badge v={worstV(run.start.verdict, run.end.verdict)} count={false} />
               </span>
             </div>
-            <div className={`px-3 py-1 text-[11px] font-semibold border-b border-slate-200 ${VCLS[run.start.verdict]}`}>
-              <span className="text-[#475569] font-bold mr-1">시작</span>
-              {run.start.text}
-            </div>
-            <div className={`px-3 py-1 text-[11px] font-semibold border-b border-slate-200 ${VCLS[run.end.verdict]}`}>
-              <span className="text-[#475569] font-bold mr-1">끝</span>
-              {run.end.text}
-            </div>
+            <OrderBlock title="CLN 시작" expect="Ar On → RPSC Plasma On → NF3 On" o={run.start} attr="data-cln-start-order" />
+            <OrderBlock title="CLN 끝 (RPSC End)" expect="NF3 Off → RPSC On Set Off → RPSC Plasma Off" o={run.end} attr="data-cln-end-order" />
+            <div className="px-3 py-1 text-[11px] font-bold text-[#475569] bg-slate-50 border-y border-slate-300">전체 시점 (첫 Cleaning Step 시작 기준)</div>
             <table className="w-full border-collapse">
               <thead>
                 <tr>
@@ -217,9 +258,13 @@ export const CleaningSeqCard: React.FC<{ runs: CleaningRun[] }> = ({ runs }) => 
               <tbody>
                 {run.events.map((e, i) => {
                   const isStep = e.label.startsWith('Step ');
+                  const bad = [...run.start.order, ...run.end.order].some(o => o.verdict === 'fail' && o.row === e.row && e.label.startsWith(o.label));
                   return (
-                    <tr key={i} className={isStep ? 'bg-[#F0F9FF]' : ''}>
-                      <td className={`${td} text-left ${isStep ? 'text-[#0369A1] font-bold' : 'font-semibold'}`}>{e.label}</td>
+                    <tr key={i} className={bad ? 'bg-[#FEF2F2]' : isStep ? 'bg-[#F0F9FF]' : ''} data-cln-bad={bad ? '' : undefined}>
+                      <td className={`${td} text-left ${bad ? 'text-[#DC2626] font-bold' : isStep ? 'text-[#0369A1] font-bold' : 'font-semibold'}`}>
+                        {bad && '✕ '}
+                        {e.label}
+                      </td>
                       <td className={`${td} font-bold ${e.t < 0 ? 'text-[#2563EB]' : 'text-[#0F172A]'}`}>{e.t > 0 ? `+${e.t.toFixed(1)}` : e.t.toFixed(1)}</td>
                       <td className={td}>{e.row}</td>
                       <td className={td}>
@@ -233,7 +278,7 @@ export const CleaningSeqCard: React.FC<{ runs: CleaningRun[] }> = ({ runs }) => 
           </div>
         ))}
       </div>
-      <p className="mt-2 text-[11px] text-[#64748B]">시점 = 첫 Cleaning Step 시작 행 기준 초 (−는 시작 전). 끝 동작은 마지막 Cleaning Step 뒤 PUMP 등 2개 Step까지 찾습니다 (RPSC Plasma Off가 PUMP까지 밀려 꺼지는 경우 포함). 같은 행이면 정상.</p>
+      <p className="mt-2 text-[11px] text-[#64748B]">시점 = 첫 Cleaning Step 시작 행 기준 초 (−는 시작 전). 순서는 Log 행 순서로 판정하며 허용 오차는 없습니다 (같은 행만 정상). 끝 동작은 마지막 Cleaning Step 뒤 PUMP 등 2개 Step까지 찾습니다 (RPSC Plasma Off가 PUMP까지 밀려 꺼지는 경우 포함).</p>
     </Card>
   );
 };
