@@ -53,6 +53,8 @@ export interface CleaningRun {
   steps: ClnStepStat[];
   events: ClnEvent[];
   start: { verdict: ClnVerdict; text: string; order: { label: string; row: number | null; t: number | null }[] };
+  /** 끝 순서: NF3 Off → RPSC On Set Off → RPSC Plasma Off */
+  end: { verdict: ClnVerdict; text: string; order: { label: string; row: number | null; t: number | null }[] };
   rpscLogged: boolean;
   plasmaLogged: boolean;
 }
@@ -178,11 +180,12 @@ export function analyzeCleaning(file: ParsedLogFile, fileNo: number): CleaningRu
   const plasmaOn = kPlasma ? first(0, nf3On + 50, r => isOnText(raw(r, kPlasma))) : -1;
   const nf3Reach = first(nf3On, cLast, r => (r.oxyNF3Set ?? 0) > 0 && (r.oxyNF3 ?? 0) >= (r.oxyNF3Set ?? 0) * 0.9);
   const tvCtrl = first(nf3On, cLast, r => !/^(open|unknown|)$/i.test(String(r.tvCtrlMode ?? '').trim()));
-  // 끝 동작: 마지막 Cleaning Step과 그 다음 Step 안에서 '마지막으로 켜져 있던 행 다음'
-  const nextStep = rows[cLast + 1]?.step;
+  // 끝 동작: 마지막 Cleaning Step 뒤 2개 Step(PUMP 등)까지 '마지막으로 켜져 있던 행 다음'
+  //  (RPSC Plasma Off는 CLN 뒤 PUMP Step까지 밀려서 꺼지는 경우가 많음)
   let endLimit = rows.length;
+  let changes = 0;
   for (let i = cLast + 1; i < rows.length; i++) {
-    if (rows[i].step !== nextStep) {
+    if (rows[i].step !== rows[i - 1].step && ++changes >= 3) {
       endLimit = i;
       break;
     }
@@ -198,13 +201,13 @@ export function analyzeCleaning(file: ParsedLogFile, fileNo: number): CleaningRu
 
   const list: (ClnEvent | null)[] = [
     ev('Ar On (점화 Gas)', arOn),
-    ev('RPSC On (명령)', rpscOn),
+    ev('RPSC On Set On', rpscOn),
     ev('RPSC Plasma On', plasmaOn),
     ev('NF3 On', nf3On),
     ev('NF3 유량 도달 (Set 90%)', nf3Reach),
     ev('T/V 제어 시작 (Open → ' + (tvCtrl >= 0 ? String(rows[tvCtrl].tvCtrlMode ?? '').trim() : '') + ')', tvCtrl),
     ...clnSteps.map(s => ev(`Step ${s} 시작`, rows.findIndex(r => r.step === s))),
-    ev('RPSC Off (명령)', rpscOff),
+    ev('RPSC On Set Off', rpscOff),
     ev('NF3 Off', nf3Off),
     ev('RPSC Plasma Off', plasmaOff),
   ];
@@ -223,6 +226,23 @@ export function analyzeCleaning(file: ParsedLogFile, fileNo: number): CleaningRu
   else if (nf3On < plasmaOn) start = { verdict: 'fail', text: 'NF3가 RPSC Plasma On보다 먼저 들어갔습니다', order };
   else start = { verdict: 'ok', text: 'Ar On → RPSC Plasma On → NF3 On 순서 정상', order };
 
+  // ---- 끝 순서: NF3 Off → RPSC On Set Off → RPSC Plasma Off (같은 행은 정상) ----
+  const endOrder = [
+    { label: 'NF3 Off', i: nf3Off },
+    { label: 'RPSC On Set Off', i: rpscOff },
+    { label: 'RPSC Plasma Off', i: plasmaOff },
+  ].map(o => ({ label: o.label, row: o.i >= 0 ? rows[o.i].rowIndex : null, t: o.i >= 0 ? round(rows[o.i].elapsedSec - ref, 1) : null }));
+  const gap = (a: number, b: number) => `${Math.abs(round(rows[b].elapsedSec - rows[a].elapsedSec, 1) ?? 0).toFixed(1)}초`;
+  let end: CleaningRun['end'];
+  const missing = endOrder.filter(o => o.row === null).map(o => o.label);
+  if (nf3Off < 0) end = { verdict: 'warn', text: 'NF3 Off를 찾지 못했습니다', order: endOrder };
+  else if (!kRpscOn || !kPlasma) end = { verdict: 'warn', text: `${!kRpscOn ? 'RPSC On Set' : 'RPSC Plasma ON'} 열이 Log에 없어 확인할 수 없습니다`, order: endOrder };
+  else if (missing.length) end = { verdict: 'warn', text: `${missing.join(', ')}를 찾지 못했습니다`, order: endOrder };
+  else if (rpscOff < nf3Off) end = { verdict: 'fail', text: `RPSC On Set Off가 NF3 Off보다 ${gap(rpscOff, nf3Off)} 먼저입니다`, order: endOrder };
+  else if (plasmaOff < rpscOff) end = { verdict: 'fail', text: `RPSC Plasma Off가 RPSC On Set Off보다 ${gap(plasmaOff, rpscOff)} 먼저입니다`, order: endOrder };
+  else if (plasmaOff < nf3Off) end = { verdict: 'fail', text: `RPSC Plasma Off가 NF3 Off보다 ${gap(plasmaOff, nf3Off)} 먼저입니다`, order: endOrder };
+  else end = { verdict: 'ok', text: 'NF3 Off → RPSC On Set Off → RPSC Plasma Off 순서 정상', order: endOrder };
+
   return {
     fileId: file.id,
     fileNo,
@@ -231,6 +251,7 @@ export function analyzeCleaning(file: ParsedLogFile, fileNo: number): CleaningRu
     steps,
     events,
     start,
+    end,
     rpscLogged,
     plasmaLogged,
   };

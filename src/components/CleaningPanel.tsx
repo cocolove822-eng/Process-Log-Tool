@@ -33,6 +33,8 @@ const VCLS: Record<ClnVerdict, string> = {
   fail: 'bg-[#FEF2F2] text-[#DC2626] font-bold',
   na: '',
 };
+const RANK: Record<ClnVerdict, number> = { na: 0, ok: 1, warn: 2, fail: 3 };
+const worstV = (...vs: ClnVerdict[]) => vs.reduce((a, v) => (RANK[v] > RANK[a] ? v : a), 'na' as ClnVerdict);
 const VTXT: Record<ClnVerdict, string> = { ok: '✓ 정상', warn: '⚠ 확인 필요', fail: '✕ 미적용', na: '-' };
 
 const Badge: React.FC<{ v: ClnVerdict }> = ({ v }) => (
@@ -182,7 +184,7 @@ export const CleaningSeqCard: React.FC<{ runs: CleaningRun[] }> = ({ runs }) => 
   const headers = ['No.', 'Recipe', '동작', '시점 (첫 Cleaning Step 시작 기준, s)', 'Log 행', 'Step'];
   const rows: Val[][] = runs.flatMap(run => run.events.map(e => [run.fileNo, run.recipe, e.label, e.t, e.row, `${e.step} ${e.stepName}`]));
   return (
-    <Card title="Cleaning Sequence · Timing" sub="시작 순서 판정: Ar On → RPSC Plasma On → NF3 On" right={<CopyBtn headers={headers} rows={rows} />} attr={{ 'data-cln-seq': '' }}>
+    <Card title="Cleaning Sequence · Timing" sub="시작: Ar On → RPSC Plasma On → NF3 On · 끝: NF3 Off → RPSC On Set Off → RPSC Plasma Off" right={<CopyBtn headers={headers} rows={rows} />} attr={{ 'data-cln-seq': '' }}>
       <div className="grid gap-3 xl:grid-cols-2">
         {runs.map(run => (
           <div key={run.fileId} className="border border-slate-300 rounded-xl overflow-hidden">
@@ -191,11 +193,18 @@ export const CleaningSeqCard: React.FC<{ runs: CleaningRun[] }> = ({ runs }) => 
                 #{run.fileNo} {run.recipe}
               </span>
               <span className="text-[11px] text-[#64748B]">{run.date}</span>
-              <span className="ml-auto" data-cln-start={run.start.verdict}>
-                <Badge v={run.start.verdict} />
+              <span className="ml-auto" data-cln-start={run.start.verdict} data-cln-end={run.end.verdict}>
+                <Badge v={worstV(run.start.verdict, run.end.verdict)} />
               </span>
             </div>
-            <div className={`px-3 py-1 text-[11px] font-semibold border-b border-slate-200 ${VCLS[run.start.verdict]}`}>{run.start.text}</div>
+            <div className={`px-3 py-1 text-[11px] font-semibold border-b border-slate-200 ${VCLS[run.start.verdict]}`}>
+              <span className="text-[#475569] font-bold mr-1">시작</span>
+              {run.start.text}
+            </div>
+            <div className={`px-3 py-1 text-[11px] font-semibold border-b border-slate-200 ${VCLS[run.end.verdict]}`}>
+              <span className="text-[#475569] font-bold mr-1">끝</span>
+              {run.end.text}
+            </div>
             <table className="w-full border-collapse">
               <thead>
                 <tr>
@@ -224,7 +233,7 @@ export const CleaningSeqCard: React.FC<{ runs: CleaningRun[] }> = ({ runs }) => 
           </div>
         ))}
       </div>
-      <p className="mt-2 text-[11px] text-[#64748B]">시점 = 첫 Cleaning Step 시작 행 기준 초 (−는 시작 전). 끝 순서(NF3 Off · RPSC Off)는 시점만 보여주고 판정하지 않습니다.</p>
+      <p className="mt-2 text-[11px] text-[#64748B]">시점 = 첫 Cleaning Step 시작 행 기준 초 (−는 시작 전). 끝 동작은 마지막 Cleaning Step 뒤 PUMP 등 2개 Step까지 찾습니다 (RPSC Plasma Off가 PUMP까지 밀려 꺼지는 경우 포함). 같은 행이면 정상.</p>
     </Card>
   );
 };
