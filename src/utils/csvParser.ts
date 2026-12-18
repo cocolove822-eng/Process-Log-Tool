@@ -981,7 +981,9 @@ function keepExcelTimePrecision(sheet: XLSX.WorkSheet, date1904: boolean) {
     const cell = sheet[key] as XLSX.CellObject;
     if (!cell || cell.t !== 'n' || typeof cell.v !== 'number') continue;
     const shown = typeof cell.w === 'string' ? cell.w : '';
-    if (!/\d{1,2}:\d{2}/.test(shown)) continue; // 시각으로 표시되는 칸만
+    // 시각으로 표시되는 칸만 (표시에 ':'가 있거나, 날짜·시각 서식 — 예: 'mmss.0'은 '2612.6'처럼 보임)
+    const dateFmt = typeof cell.z === 'string' && XLSX.SSF.is_date(cell.z);
+    if (!/\d{1,2}:\d{2}/.test(shown) && !dateFmt) continue;
     const serial = cell.v;
     const totalMs = Math.round(serial * 86400000);
     let text: string;
@@ -1001,7 +1003,7 @@ export async function parseRawLogFile(file: File): Promise<ParsedLogFile[]> {
   
   if (ext === 'xlsx' || ext === 'xls' || ext === 'xlsm') {
     const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: 'array' });
+    const workbook = XLSX.read(buffer, { type: 'array', cellNF: true });
     const results: ParsedLogFile[] = [];
 
     for (const sheetName of workbook.SheetNames) {

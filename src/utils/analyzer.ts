@@ -263,12 +263,37 @@ export function stepDominantName(stepRows: RawLogRow[]): string {
   return best;
 }
 
+/** NF3 Cleaning Step: NF3 Set이 Step 행의 절반 이상에서 켜져 있는 Step (CLN1, CLN2 … 모두 Main Cleaning) */
+export function detectCleaningSteps(file: ParsedLogFile): number[] {
+  const rows = file.rows ?? [];
+  const cnt = new Map<number, [number, number]>();
+  rows.forEach(r => {
+    const c = cnt.get(r.step) ?? [0, 0];
+    c[1]++;
+    if ((r.oxyNF3Set ?? 0) > 0) c[0]++;
+    cnt.set(r.step, c);
+  });
+  return [...cnt.entries()]
+    .filter(([, [on, all]]) => on >= 10 && on >= all * 0.5)
+    .map(([s]) => s)
+    .sort((a, b) => a - b);
+}
+
+/** NF3 Cleaning Log인가 (NF3가 들어가는 Step이 하나라도 있으면) */
+export function isCleaningLog(file: ParsedLogFile): boolean {
+  return detectCleaningSteps(file).length > 0;
+}
+
 export function detectAllDepoSteps(
   file: ParsedLogFile,
   settings: AnalyzerSettings
 ): number[] {
   const rows = file.rows;
   if (!rows || rows.length === 0) return [3];
+
+  // NF3 Cleaning Log: NF3가 들어가는 Step이 모두 Main Cleaning Step
+  const clnSteps = detectCleaningSteps(file);
+  if (clnSteps.length > 0) return clnSteps;
 
   const criteria = normalizeCriteria(settings.depoStepCriteria);
 

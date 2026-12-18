@@ -39,6 +39,9 @@ import { DashSections } from './DashGroups';
 import { SpcPanel } from './SpcPanel';
 import { HwTimelineView, HwTimelineLegend } from './HwTimelineView';
 import { SequenceCheckPanel } from './SequenceCheckPanel';
+import { CleaningActualCard, CleaningSeqCard, CleaningSetCard, CleaningTrendCard } from './CleaningPanel';
+import { analyzeCleaning, CleaningRun } from '../utils/cleaning';
+import { isCleaningLog } from '../utils/analyzer';
 import { CompareBadge, CompareBar, CompareCard, COMPARE_TINTS, resultKey } from './ComparePanel';
 import { useTheme } from '../context/ThemeContext';
 
@@ -1124,6 +1127,14 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
     ];
   });
 
+  // NF3 Cleaning Log: 별도 카드로 분석 (Process Log 카드에는 넣지 않음)
+  const clnRuns = useMemo(
+    () => files.map((f, i) => (isCleaningLog(f) ? analyzeCleaning(f, i + 1) : null)).filter((x): x is CleaningRun => !!x),
+    [files],
+  );
+  const hasProc = results.length > 0 || clnRuns.length === 0;
+  const procFiles = useMemo(() => files.filter(f => !clnRuns.some(c => c.fileId === f.id)), [files, clnRuns]);
+
   // Depo Step 판정 조건 2-State (SiH4 Gas, RF Power: 포함 include, 제외 exclude)
   const criteria: DepoStepCriteriaMap = normalizeCriteria(settings.depoStepCriteria);
 
@@ -1151,6 +1162,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
             /* ① Recipe 확인: 비교 + Set 값 */
             recipe: (
               <>
+              {hasProc && (<>
         {/* 비교 선택 막대 + [비교] 카드 (2개 이상 고르면) */}
         <CompareBar
           results={results}
@@ -1538,11 +1550,14 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
             </div>
         </section>
 
+              </>)}
+              {clnRuns.length > 0 && <CleaningSetCard runs={clnRuns} />}
               </>
             ),
             /* ② 공정 결과: 실제 값 + 신뢰성 */
             result: (
               <>
+              {hasProc && (<>
         {/* --------------------------------------------------------- */}
         {/* ② [Monitoring Data] 공정 조건 실제값 */}
         {/* Toss Tech Slate Theme */}
@@ -2306,11 +2321,14 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
           </div>
         </section>
 
+              </>)}
+              {clnRuns.length > 0 && <CleaningActualCard runs={clnRuns} />}
               </>
             ),
             /* ③ Sequence·Timing: H/W Control + Sequence 판정 + Delay */
             seq: (
               <>
+              {hasProc && (<>
         {/* --------------------------------------------------------- */}
         {/* ③ 중간단: [H/W Control 시점 분석 종합표] (Start & End) */}
         {/* Industrial Deep Slate & Titanium Metal Theme */}
@@ -2623,7 +2641,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
         </section>
 
         {/* ③-2 [Sequence 판정] BB Mode · Specific Gas 적용 여부 (H/W Control 바로 아래) */}
-        <SequenceCheckPanel results={results} files={files} selectedRunIdx={selectedRunIdx} onSelectRunIdx={onSelectRunIdx} />
+        <SequenceCheckPanel results={results} files={procFiles} selectedRunIdx={selectedRunIdx} onSelectRunIdx={onSelectRunIdx} />
 
         {/* --------------------------------------------------------- */}
         {/* ⑤ 맨하단: [RF & Gas Delay 산출] (단독 카드 분리) */}
@@ -2783,15 +2801,20 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
           </div>
         </section>
 
+              </>)}
+              {clnRuns.length > 0 && <CleaningSeqCard runs={clnRuns} />}
               </>
             ),
             /* ④ 추세 관리: SPC */
             trend: (
               <>
+              {hasProc && (<>
         {/* --------------------------------------------------------- */}
         {/* ⑥ [SPC] Run별 추세 관리도 */}
         {/* --------------------------------------------------------- */}
-        <SpcPanel results={results} files={files} selectedRunIdx={selectedRunIdx} onSelectRunIdx={onSelectRunIdx} />
+        <SpcPanel results={results} files={procFiles} selectedRunIdx={selectedRunIdx} onSelectRunIdx={onSelectRunIdx} />
+              </>)}
+              {clnRuns.length > 0 && <CleaningTrendCard runs={clnRuns} />}
               </>
             ),
           }}
