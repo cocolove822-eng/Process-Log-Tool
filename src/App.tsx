@@ -14,7 +14,7 @@ import { ThemePreviewModal } from './components/ThemePreviewModal';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { LeftRunSidebar } from './components/LeftRunSidebar';
 import { AnalyzerSettings, CTCLMatrixData, ParsedLogFile } from './types/pecvd';
-import { DEFAULT_SETTINGS, analyzeLogFileSteps, isCleaningLog } from './utils/analyzer';
+import { DEFAULT_SETTINGS, analyzeLogFileSteps } from './utils/analyzer';
 import { moveItem, RunSortMode, sortRuns } from './utils/runOrder';
 import { COMPARE_MAX, resultKey } from './components/ComparePanel';
 import { parseRawLogFile } from './utils/csvParser';
@@ -39,8 +39,7 @@ function AppContent() {
 
   // Run analysis pipeline across all loaded files (supports unlimited N files & multi-step Depo)
   const results = useMemo(() => {
-    // NF3 Cleaning Log는 Process(Depo) 분석에서 빼고 Cleaning 카드에서 따로 분석
-    return files.flatMap((file, idx) => (isCleaningLog(file) ? [] : analyzeLogFileSteps(file, settings, ctclMatrix, idx)));
+    return files.flatMap((file, idx) => analyzeLogFileSteps(file, settings, ctclMatrix, idx));
   }, [files, settings, ctclMatrix]);
 
   // Run 순서 바꾸기 (공정 분석 매니저에서 끌어서 옮기기 · 정렬)
