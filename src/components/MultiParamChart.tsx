@@ -45,6 +45,7 @@ export interface EpdOverlay {
   overClean: number | null;
   overCleanPct: number | null;
   atBase?: boolean;
+  noSignal?: boolean;
   params: { base: number; smooth: number; range: number; round: number };
 }
 
@@ -697,7 +698,7 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
         <div data-epd-info className="mx-2 mt-2 px-2.5 py-1.5 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#064E3B]">
           <b className="text-[#047857]">NF3 Cleaning EPD · {epd.stepName}</b>
           <span>
-            EPD Time <b className="tabular-nums text-[13px]">{epd.epd !== null ? `${epd.epd.toFixed(1)}s` : '못 찾음'}</b>
+            EPD Time <b className="tabular-nums text-[13px]">{epd.epd !== null ? `${epd.epd.toFixed(1)}s` : epd.noSignal ? 'Pressure 변화 없음' : '못 찾음'}</b>
           </span>
           <span>
             {epd.stepName} 진행 <b className="tabular-nums">{epd.dur.toFixed(1)}s</b>

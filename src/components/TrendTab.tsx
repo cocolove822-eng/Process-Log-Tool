@@ -5,6 +5,7 @@ import { ManagerPortal, ManagerHeader } from './ManagerShell';
 import { changedSince, useStoredState } from '../utils/trendStore';
 import { EpdOverlay, MultiParamChart, MultiSeries, MultiStep } from './MultiParamChart';
 import { computeEpd, EPD_DEFAULT, EpdParams } from '../utils/epd';
+import { EpdCompareCard, EpdCompareRow } from './EpdCompareCard';
 import { autoAxisLayout } from '../utils/multiAxis';
 import { copyTextAndTables } from '../utils/richCopy';
 import { CopyImageButton } from './CopyImageButton';
@@ -619,9 +620,41 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
       overClean: e.overClean,
       overCleanPct: e.overCleanPct,
       atBase: e.atBase,
+      noSignal: e.noSignal,
       params: e.params,
     };
   }, [multiIsCln, epdOn, multiFile, epdParams, results, timeAlignment]);
+  // Ⓑ Run 간 비교 EPD: 보이는 CLN Run 전부 (A와 같은 조건)
+  const epdRows = useMemo<EpdCompareRow[]>(
+    () =>
+      files
+        .map((f, idx) => ({ f, idx }))
+        .filter(({ f }) => visibleFileIds[f.id] !== false && nf3Files.has(f.id))
+        .map(({ f, idx }) => {
+          const res = results.find(r => r.fileId === f.id);
+          return {
+            fileId: f.id,
+            no: idx + 1,
+            name: shortRecipeName(f.meta.recipeName || res?.rcpName || f.fileName),
+            color: runColor(f.id, idx, selectedRecipeIds),
+            res: computeEpd(f, epdParams),
+          };
+        }),
+    [files, visibleFileIds, nf3Files, results, selectedRecipeIds, epdParams],
+  );
+  /** T/V Pressure 그래프의 Run별 EPD 세로선 (그래프 x축 값) */
+  const epdMarks = useMemo<Record<string, { x: number; epd: number }>>(() => {
+    const out: Record<string, { x: number; epd: number }> = {};
+    if (!epdOn) return out;
+    epdRows.forEach(r => {
+      const e = r.res;
+      if (!e || e.epd === null) return;
+      const f = files.find(x => x.id === r.fileId)!;
+      const off = timeAlignment === 'rfOn' ? getRfOnOffsetSec(f, results.find(x => x.fileId === f.id)) : 0;
+      out[r.fileId] = { x: e.stepStart + e.epd - off, epd: e.epd };
+    });
+    return out;
+  }, [epdOn, epdRows, files, results, timeAlignment]);
   const multiData = useMemo(() => {
     if (!multiFile) return null;
     const res = results.find(r => r.fileId === multiFile.id);
@@ -1274,6 +1307,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
           detail={`Parameter ${selectedMetrics.length}개 · Run ${visibleFiles.length}개`}
           desc="Parameter별로 여러 Run을 겹쳐 차이 · 재현성 비교"
         />
+        {epdRows.length > 0 && <EpdCompareCard rows={epdRows} on={epdOn} onToggle={() => setEpdOn(v => !v)} params={epdParams} />}
         {selectedMetrics.length === 0 ? (
           <div className="p-12 text-center text-[#64748B] bg-white border border-[#CBD5E1] rounded-2xl shadow-xs">
             선택된 파라미터가 없습니다. 좌측 제어 설정에서 그래프를 확인할 파라미터를 선택하세요.
@@ -1314,6 +1348,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
                   onSetStatRange={setStatRange}
                   selectMode={rangeSelectMode}
                   overlayId=""
+                  epdMarks={metric.id === 'tvPressure' ? epdMarks : undefined}
                 />
               );
             })}
@@ -1371,6 +1406,8 @@ interface TrendChartCardProps {
   selectMode: boolean;
   /** 겹쳐 보기 항목 id (그래프 분석 매니저에서 설정, ''이면 끔) */
   overlayId: string;
+  /** NF3 Cleaning EPD 세로선 (Run별, 그래프 x축 값) */
+  epdMarks?: Record<string, { x: number; epd: number }>;
 }
 
 type ValueSort = 'no' | 'value';
@@ -1799,6 +1836,7 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
   onSetStatRange,
   selectMode,
   overlayId,
+  epdMarks,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // 겹쳐 보기: 두 번째 파라미터 (오른쪽 Y축, 점선) — 그래프 분석 매니저에서 설정
@@ -2677,6 +2715,46 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
     });
     ctx.globalAlpha = 1;
 
+    // NF3 Cleaning EPD: Run 색 세로 점선 + 위쪽 이름표 (겹치면 아래로 내림)
+    if (epdMarks) {
+      const tags: { x: number; row: number }[] = [];
+      files.forEach((file, idx) => {
+        const m = epdMarks[file.id];
+        if (!m || visibleFileIds[file.id] === false || m.x < minX || m.x > maxX) return;
+        const color = runColor(file.id, idx, selectedRecipeIds);
+        const isDim = highlightFileId !== null && highlightFileId !== file.id;
+        const x = Math.round(mapX(m.x)) + 0.5;
+        ctx.save();
+        ctx.globalAlpha = isDim ? 0.25 : 1;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 3]);
+        ctx.beginPath();
+        ctx.moveTo(x, padTop);
+        ctx.lineTo(x, padTop + plotH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = FONT_TAG;
+        const label = `#${idx + 1} EPD ${m.epd.toFixed(1)}s`;
+        const lw = ctx.measureText(label).width + 8;
+        let row = 0;
+        while (tags.some(t => t.row === row && Math.abs(t.x - x) < lw)) row++;
+        tags.push({ x, row });
+        const bx = Math.max(padLeft + 2, Math.min(padLeft + plotW - lw - 2, x + 3));
+        const by = padTop + 20 + row * 16;
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        ctx.fillRect(Math.round(bx), by, Math.round(lw), 14);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(Math.round(bx) + 0.5, by + 0.5, Math.round(lw), 14);
+        ctx.fillStyle = color;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, Math.round(bx) + 4, by + 7.5);
+        ctx.restore();
+      });
+    }
+
     // 겹쳐 보기 항목: 같은 Run 색의 점선, 오른쪽 Y축 기준
     const ov = overlayMetric && overlayYRange ? { m: overlayMetric, lo: overlayYRange[0], hi: overlayYRange[1] } : null;
     if (ov) {
@@ -3020,6 +3098,7 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
     rangeDraft,
     PAD_R,
     selectedRecipeIds,
+    epdMarks,
   ]);
 
   const catStyle = CATEGORY_STYLES[metric.category];

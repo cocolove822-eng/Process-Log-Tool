@@ -35,6 +35,8 @@ export interface EpdResult {
   overCleanPct: number | null;
   /** 장비가 Log에 남긴 Pressure EPD 미분이 Base 뒤 처음 0이 된 시각 (Step 기준, 없으면 null) */
   equipEpd: number | null;
+  /** CLN Step 동안 Pressure가 거의 변하지 않음 (1 mTorr 미만) → EPD 판단 불가 */
+  noSignal: boolean;
   /** Base 직후 바로 0 → Base 전에 이미 평탄 (Base 조정 검토) */
   atBase: boolean;
   params: EpdParams;
@@ -115,6 +117,8 @@ export function computeEpd(file: ParsedLogFile, p: EpdParams = EPD_DEFAULT): Epd
     diff.push([g, d]);
     if (epd === null && g > p.base && d === 0) epd = g;
   }
+  const noSignal = Math.max(...P) - Math.min(...P) < 1;
+  if (noSignal) epd = null;
 
   // 장비 기록 EPD (Pressure EPD Differential · End Time)
   let equipEpd: number | null = null;
@@ -143,6 +147,7 @@ export function computeEpd(file: ParsedLogFile, p: EpdParams = EPD_DEFAULT): Epd
     overClean,
     overCleanPct: overClean !== null && stepDur > 0 ? Math.round((overClean / stepDur) * 1000) / 10 : null,
     equipEpd,
+    noSignal,
     atBase: epd !== null && epd - p.base < 1,
     params: p,
   };
