@@ -2459,10 +2459,11 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
         <section ref={hwSectionRef} data-hw-section className={`${theme.cardBg} border ${theme.cardBorder} ${theme.cardRadius} overflow-hidden ${theme.cardShadow} transition-colors scroll-mt-[66px]`}>
           <div className={`px-3 py-1.5 ${theme.cardHeaderBg} ${theme.cardTitleColor} border-b ${theme.cardHeaderBorder} flex flex-wrap items-center justify-between gap-2`}>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="w-2 h-2 rounded-full bg-[#3182F6] shadow-xs" />
+              <span className="w-5 h-5 rounded-full bg-[#3182F6] text-white text-[11px] font-bold flex items-center justify-center shrink-0">1</span>
               <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor}`}>
-                H/W Control 시점 분석
+                Depo H/W Control 시점 분석
               </h3>
+              <span className="text-[11px] text-[#475569] font-medium whitespace-nowrap">(공정 Log · Depo · PL 구간)</span>
             </div>
 
             <div className="flex items-center gap-2">
@@ -2769,7 +2770,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
           <section ref={clnHwSectionRef} data-cln-hw className={`${theme.cardBg} border ${theme.cardBorder} ${theme.cardRadius} overflow-hidden ${theme.cardShadow} transition-colors scroll-mt-[66px]`}>
             <div className={`px-3 py-1.5 ${theme.cardHeaderBg} ${theme.cardTitleColor} border-b ${theme.cardHeaderBorder} flex flex-wrap items-center justify-between gap-2`}>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="w-2 h-2 rounded-full bg-[#0284C7] shadow-xs" />
+                <span className="w-5 h-5 rounded-full bg-[#0284C7] text-white text-[11px] font-bold flex items-center justify-center shrink-0">{hasDepoRun ? 2 : 1}</span>
                 <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor}`}>CLN H/W Control 시점 분석</h3>
                 <span className="text-[11px] text-[#475569] font-medium whitespace-nowrap">(NF3 Cleaning Step · 끝 순서: NF3 Off → RPSC On Set Off → RPSC Plasma Off)</span>
               </div>
