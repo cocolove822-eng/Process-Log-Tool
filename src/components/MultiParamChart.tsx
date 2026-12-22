@@ -778,13 +778,19 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
               <canvas
                 ref={diffRef}
                 data-epd-diff
-                style={{ width, height: DH, display: 'block', cursor: 'crosshair' }}
-                onMouseMove={e => {
-                  const r = diffRef.current!.getBoundingClientRect();
-                  const px = e.clientX - r.left;
-                  setHoverT(px >= PAD_L && px <= PAD_L + plotW ? tOf(px) : null);
+                style={{ width, height: DH, display: 'block', cursor: dragRef.current ? 'grabbing' : view ? 'grab' : 'crosshair' }}
+                onMouseDown={e => {
+                  // 아래 그래프: 드래그 = 좌우 이동 (위 그래프와 같은 시간축)
+                  const px = pxOf(e);
+                  if (px < PAD_L || px > PAD_L + plotW) return;
+                  dragRef.current = { mode: 'pan', x0: px, t0: tOf(px), view: [x0, x1] };
                 }}
-                onMouseLeave={() => setHoverT(null)}
+                onMouseMove={onMove}
+                onMouseUp={onUp}
+                onMouseLeave={() => {
+                  setHoverT(null);
+                  onUp();
+                }}
                 onDoubleClick={() => setView(null)}
               />
               </div>
