@@ -340,7 +340,11 @@ const SectionBand: React.FC<{ tone: 'a' | 'b'; title: string; detail?: string; d
 /** 통합 그래프 기본 항목 (Depo 기본): T/V Pressure · RF Forward Power + Recipe 사용 Gas 전부 */
 const MULTI_DEFAULT_IDS = ['tvPressure', 'rfForwardAct'];
 /** CLN(NF3 Cleaning) Run 기본 항목 (통합 그래프: Gas는 Recipe 기준 자동) */
-const MULTI_CLN_DEFAULT_IDS = ['tvPressure', 'tvPosition', 'rpscForward'];
+const MULTI_CLN_DEFAULT_IDS = ['tvPressure', 'rpscForward'];
+/** CLN Run 통합 그래프에 넣는 Gas (Recipe에서 쓰는 것만) */
+const MULTI_CLN_GAS_IDS = ['pyroAr', 'oxyNF3', 'oxyAr'];
+/** CLN Run 통합 그래프 기본 축: T/V Pressure는 우측 */
+const MULTI_CLN_DEFAULT_SIDE: Record<string, 'L' | 'R'> = { tvPressure: 'R' };
 const CLN_METRIC_IDS = ['rpscForward', 'rpscReflect', 'tvPressure', 'tvPosition'];
 /** CLN Step 이름 (좁은 Step 띠에서도 번호 대신 이름 표시) */
 const CLN_STEP_RE = /^(CLN|AR_?IGN)/i;
@@ -491,11 +495,15 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
   // 통합 그래프 (Run 1개의 여러 Parameter를 한 그래프에, 좌·우 2축)
   const [multiOn, setMultiOn] = useStoredState<boolean>('trend.multiOn', true);
   const [multiRunId, setMultiRunId] = useStoredState<string>('trend.multiRunId', '');
-  const [multiMetricsStored, setMultiMetricsStored] = useStoredState<string[]>('trend.multiMetrics', MULTI_DEFAULT_IDS);
+  // Depo Run · CLN Run 설정을 따로 보관 (Run을 바꾸면 그 종류의 설정으로)
+  const [multiMetricsDepo, setMultiMetricsDepo] = useStoredState<string[]>('trend.multiMetrics.v2', MULTI_DEFAULT_IDS);
+  const [multiMetricsCln, setMultiMetricsCln] = useStoredState<string[]>('trend.multiMetricsCln', MULTI_CLN_DEFAULT_IDS);
   /** 사용자가 직접 바꾼 축 (없으면 좌측) */
-  const [multiSideOverride, setMultiSideOverride] = useStoredState<Record<string, 'L' | 'R'>>('trend.multiSideManual', {});
+  const [multiSideDepo, setMultiSideDepo] = useStoredState<Record<string, 'L' | 'R'>>('trend.multiSideManual.v2', {});
+  const [multiSideCln, setMultiSideCln] = useStoredState<Record<string, 'L' | 'R'>>('trend.multiSideManualCln', MULTI_CLN_DEFAULT_SIDE);
   /** 뺀 Gas (Recipe 사용 Gas는 처음에 모두 표시, 빼면 여기에 저장) */
-  const [multiGasHidden, setMultiGasHidden] = useStoredState<string[]>('trend.multiGasHidden', []);
+  const [multiGasHiddenDepo, setMultiGasHiddenDepo] = useStoredState<string[]>('trend.multiGasHidden.v2', []);
+  const [multiGasHiddenCln, setMultiGasHiddenCln] = useStoredState<string[]>('trend.multiGasHiddenCln', []);
   const [showStepTimeline, setShowStepTimeline] = useStoredState<boolean>('trend.showStepTimeline', true);
   // 그래프 오른쪽 커서 값 표: 보기 방식(개별/묶어 보기)과 정렬은 모든 그래프 카드에 함께 적용
   const [valueSort, setValueSort] = useStoredState<ValueSort>('trend.valueSort', 'no');
@@ -515,7 +523,9 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
     return files.filter(f => visibleFileIds[f.id] !== false);
   }, [files, visibleFileIds]);
   // NF3 Cleaning Run 여부 (파일의 첫 분석 결과 기준)
-  const isClnFile = (id: string | undefined) => !!id && !!results.find(r => r.fileId === id)?.isCleaning;
+  // CLN Recipe 구분: NF3 Gas 사용 (어느 행이든 Oxy.NF3 Set > 0)
+  const nf3Files = useMemo(() => new Set(files.filter(f => f.rows.some(r => (r.oxyNF3Set ?? 0) > 0)).map(f => f.id)), [files]);
+  const isClnFile = (id: string | undefined) => !!id && nf3Files.has(id);
   // Parameter 기본 4종: 보이는 Run이 모두 CLN이면 CLN 기본 (RPSC Forward · RPSC Reflect · T/V Pressure · T/V Position)
   const allClnVisible = visibleFiles.length > 0 && visibleFiles.every(f => isClnFile(f.id));
   const selectedMetrics = allClnVisible && sameSet(selectedMetricsStored, DEFAULT_METRIC_IDS) ? CLN_METRIC_IDS : selectedMetricsStored;
@@ -609,15 +619,18 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
   );
   // 통합 그래프 기본: CLN Run이면 T/V Pressure · T/V Position · RPSC Forward (+ Recipe Gas)
   const multiIsCln = isClnFile(multiFile?.id);
-  const multiMetrics = multiIsCln && sameSet(multiMetricsStored, MULTI_DEFAULT_IDS) ? MULTI_CLN_DEFAULT_IDS : multiMetricsStored;
-  const setMultiMetrics = (next: string[] | ((prev: string[]) => string[])) =>
-    setMultiMetricsStored(typeof next === 'function' ? next(multiMetrics) : next);
+  const multiMetrics = multiIsCln ? multiMetricsCln : multiMetricsDepo;
+  const setMultiMetrics = multiIsCln ? setMultiMetricsCln : setMultiMetricsDepo;
+  const multiSideOverride = multiIsCln ? multiSideCln : multiSideDepo;
+  const setMultiSideOverride = multiIsCln ? setMultiSideCln : setMultiSideDepo;
+  const multiGasHidden = multiIsCln ? multiGasHiddenCln : multiGasHiddenDepo;
+  const setMultiGasHidden = multiIsCln ? setMultiGasHiddenCln : setMultiGasHiddenDepo;
   const multiData = useMemo(() => {
     if (!multiFile) return null;
     const res = results.find(r => r.fileId === multiFile.id);
     const off = timeAlignment === 'rfOn' ? getRfOnOffsetSec(multiFile, res) : 0;
     // Recipe 사용 가스는 처음에 모두 표시(뺀 가스 제외) + 가스 외 항목은 선택한 것
-    const recipeGasIds = recipeUsedGasIds(multiFile);
+    const recipeGasIds = recipeUsedGasIds(multiFile).filter(id => !multiIsCln || MULTI_CLN_GAS_IDS.includes(id));
     const gasIds = recipeGasIds.filter(id => !multiGasHidden.includes(id));
     const ids = [...gasIds, ...multiMetrics.filter(id => !isGasMetric(id))];
     const raw = ids
@@ -659,7 +672,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
     const idx = files.findIndex(f => f.id === multiFile.id);
     const rcp = res?.rcpName || multiFile.meta.recipeName || multiFile.fileName;
     return { series, steps, axes: layout.axes, gasIds, hiddenGasIds: recipeGasIds.filter(id => multiGasHidden.includes(id)), label: `#${idx + 1} ${rcp}` };
-  }, [multiFile, multiMetrics, multiSideOverride, multiGasHidden, results, timeAlignment, files]);
+  }, [multiFile, multiIsCln, multiMetrics, multiSideOverride, multiGasHidden, results, timeAlignment, files]);
   // 가스 외 선택 항목 (예전에 저장된 가스 id는 무시 — 가스는 Recipe 기준 자동)
   const multiExtra = multiMetrics.filter(id => !isGasMetric(id));
   const toggleMultiMetric = (id: string) => {
