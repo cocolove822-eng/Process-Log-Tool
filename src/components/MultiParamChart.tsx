@@ -46,7 +46,11 @@ export interface EpdOverlay {
   overCleanPct: number | null;
   atBase?: boolean;
   noSignal?: boolean;
-  params: { base: number; smooth: number; range: number; round: number };
+  /** Over Etch 목표 종료 (그래프 x) · Step 기준 초 · 실제 − 목표 */
+  oeX?: number | null;
+  oeTarget?: number | null;
+  oeMargin?: number | null;
+  params: { base: number; smooth: number; range: number; round: number; overEtch?: number };
 }
 
 interface Props {
@@ -387,6 +391,10 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
         const x = vline(epd.equipX, C_EQUIP, [4, 3], 1.2);
         if (x !== null) badge(x, PAD_T + 3, `장비 EPD ${epd.equipEpd?.toFixed(1)}s`, '#334155', 'rgba(241,245,249,0.96)', epd.epdX !== null && epd.equipX <= epd.epdX ? 'l' : 'r');
       }
+      if (epd.oeX !== null && epd.oeX !== undefined) {
+        const x = vline(epd.oeX, '#EA580C', [6, 3], 1.6);
+        if (x !== null) badge(x, PAD_T + 37, `Over Etch ${epd.params.overEtch}% 목표 ${epd.oeTarget?.toFixed(1)}s`, '#C2410C', 'rgba(255,247,237,0.97)', 'r');
+      }
       if (epd.epdX !== null) {
         const x = vline(epd.epdX, C_EPD, [], 2);
         if (x !== null) badge(x, PAD_T + 3, `EPD ${epd.epd?.toFixed(1)}s`, '#047857', 'rgba(236,253,245,0.97)', epd.equipX !== null && epd.equipX > epd.epdX ? 'l' : 'r');
@@ -516,6 +524,7 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     vl(epd.baseX, '#94A3B8', [2, 3], 1);
     if (epd.equipX !== null) vl(epd.equipX, C_EQUIP, [4, 3], 1.2);
     if (epd.epdX !== null) vl(epd.epdX, C_EPD, [], 2);
+    if (epd.oeX !== null && epd.oeX !== undefined) vl(epd.oeX, '#EA580C', [6, 3], 1.4);
     if (hoverT !== null && hoverT >= x0 && hoverT <= x1) vl(hoverT, '#334155', [4, 3], 1);
     g.restore();
     // 글자
@@ -708,6 +717,16 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
               Over Clean <b className="tabular-nums">{epd.overClean.toFixed(1)}s ({epd.overCleanPct?.toFixed(1)}%)</b>
             </span>
           )}
+          {epd.oeTarget !== null && epd.oeTarget !== undefined && (
+            <span data-epd-oe className="text-[#C2410C]">
+              Over Etch {epd.params.overEtch}% 목표 <b className="tabular-nums">{epd.oeTarget.toFixed(1)}s</b>
+              {epd.oeMargin !== null && epd.oeMargin !== undefined && (
+                <span className="ml-1 tabular-nums">
+                  ({epd.oeMargin >= 0 ? `실제가 ${epd.oeMargin.toFixed(1)}s 더 진행` : `목표보다 ${Math.abs(epd.oeMargin).toFixed(1)}s 일찍 끝남`})
+                </span>
+              )}
+            </span>
+          )}
           {epd.atBase && (
             <span className="px-1.5 py-0.5 rounded bg-[#FEF3C7] border border-[#FCD34D] text-[#92400E] text-[10.5px] font-semibold" title="Base EPD Time 이전에 이미 기울기가 0 → Base 값을 줄여 보세요">
               Base 전에 이미 평탄 (Base 조정 검토)
@@ -717,7 +736,7 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
             장비 EPD <b className="tabular-nums">{epd.equipEpd !== null ? `${epd.equipEpd.toFixed(1)}s` : '기록 없음'}</b>
           </span>
           <span className="ml-auto text-[10px] text-[#475569]">
-            조건: Base {epd.params.base}s · Smooth {epd.params.smooth}s · 미분 {epd.params.range}s · ROUND {epd.params.round} (시간 = {epd.stepName} 시작 기준)
+            조건: Base {epd.params.base}s · Smooth {epd.params.smooth}s · 미분 {epd.params.range}s · ROUND {epd.params.round}{epd.params.overEtch ? ` · Over Etch ${epd.params.overEtch}%` : ''} (시간 = {epd.stepName} 시작 기준)
           </span>
         </div>
       )}

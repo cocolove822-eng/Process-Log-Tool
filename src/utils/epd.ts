@@ -7,16 +7,22 @@ import { detectCleaningSteps, rawKey } from './cleaning';
  *  - t   = CLN Step 첫 행부터의 시간(초)
  *  - Smooth: E = t + S 에서 [E − S, E] 구간 T/V Pressure 평균 (엑셀 AVERAGEIFS)
  *  - 미분  : G = E + R 에서 (Smooth(G) − Smooth(G − R)) ÷ R, 소수 ROUND자리 반올림 (엑셀 VLOOKUP 근사)
- *  - EPD Time = G > Base EPD Time 이면서 미분이 처음 0이 되는 G
+ *  - EPD Time = G > Base EPD Time 이면서 미분이 음수(−)에서 0 이상(+)으로 바뀌는 시점의 G (음수였던 마지막 행)
+ *      엑셀: INDEX(J, MATCH(1, (K<0)*(K다음행>=0)*(J>Base), 0))
  *  - Over Clean = CLN Step 시간 − EPD Time
+ *  - Over Etch(%) 목표 종료 = EPD Time × (1 + Over Etch ÷ 100)
  */
 export interface EpdParams {
   base: number;
   smooth: number;
   range: number;
   round: number;
+  /** Over Etch (%) — 0이면 안 씀 */
+  overEtch: number;
 }
-export const EPD_DEFAULT: EpdParams = { base: 100, smooth: 10, range: 30, round: 3 };
+export const EPD_DEFAULT: EpdParams = { base: 100, smooth: 10, range: 30, round: 3, overEtch: 0 };
+/** 예전에 저장된 조건(overEtch 없음)도 기본값으로 채움 */
+export const epdParamsOf = (p: Partial<EpdParams> | null | undefined): EpdParams => ({ ...EPD_DEFAULT, ...(p ?? {}) });
 
 export interface EpdResult {
   step: number;
@@ -37,6 +43,10 @@ export interface EpdResult {
   equipEpd: number | null;
   /** CLN Step 동안 Pressure가 거의 변하지 않음 (1 mTorr 미만) → EPD 판단 불가 */
   noSignal: boolean;
+  /** Over Etch 목표 종료 시간 (Step 기준 초, Over Etch 0이면 null) */
+  oeTarget: number | null;
+  /** 실제 CLN 시간 − 목표 (+면 목표보다 더 진행, −면 목표 전에 끝남) */
+  oeMargin: number | null;
   /** Base 직후 바로 0 → Base 전에 이미 평탄 (Base 조정 검토) */
   atBase: boolean;
   params: EpdParams;
@@ -115,7 +125,13 @@ export function computeEpd(file: ParsedLogFile, p: EpdParams = EPD_DEFAULT): Epd
     // CLN Step 끝을 넘는 계산 창은 데이터가 잘려 기울기가 0으로 보이므로 제외
     if (g > stepDur + 1e-9) break;
     diff.push([g, d]);
-    if (epd === null && g > p.base && d === 0) epd = g;
+  }
+  // 음수 → 0 이상으로 바뀌는 첫 시점 (Base 이후)
+  for (let i = 0; i + 1 < diff.length; i++) {
+    if (diff[i][0] > p.base && diff[i][1] < 0 && diff[i + 1][1] >= 0) {
+      epd = diff[i][0];
+      break;
+    }
   }
   const noSignal = Math.max(...P) - Math.min(...P) < 1;
   if (noSignal) epd = null;
@@ -135,6 +151,8 @@ export function computeEpd(file: ParsedLogFile, p: EpdParams = EPD_DEFAULT): Epd
     }
   }
 
+  const oe = Math.max(0, p.overEtch ?? 0);
+  const oeTarget = epd !== null && oe > 0 ? Math.round(epd * (1 + oe / 100) * 10) / 10 : null;
   const overClean = epd !== null ? Math.round((stepDur - epd) * 10) / 10 : null;
   return {
     step,
@@ -148,7 +166,9 @@ export function computeEpd(file: ParsedLogFile, p: EpdParams = EPD_DEFAULT): Epd
     overCleanPct: overClean !== null && stepDur > 0 ? Math.round((overClean / stepDur) * 1000) / 10 : null,
     equipEpd,
     noSignal,
+    oeTarget,
+    oeMargin: oeTarget !== null ? Math.round((stepDur - oeTarget) * 10) / 10 : null,
     atBase: epd !== null && epd - p.base < 1,
-    params: p,
+    params: { ...p, overEtch: oe },
   };
 }

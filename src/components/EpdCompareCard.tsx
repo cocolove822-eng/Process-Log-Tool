@@ -39,15 +39,18 @@ export const EpdCompareCard: React.FC<Props> = ({ rows, on, onToggle, params }) 
   const sEq = stat(r => r.equipEpd);
   const gap = (r: EpdResult) => (r.epd !== null && r.equipEpd !== null ? Math.round((r.epd - r.equipEpd) * 10) / 10 : null);
   const sGap = stat(gap);
+  const oeOn = (params.overEtch ?? 0) > 0;
+  const sOe = stat(r => r.oeTarget);
+  const sOm = stat(r => r.oeMargin);
 
-  const HEAD = ['No', 'Recipe', 'CLN Step', 'EPD Time (s)', 'CLN 진행 (s)', 'Over Clean (s)', 'Over Clean (%)', '장비 EPD (s)', '차이 (계산−장비, s)'];
+  const HEAD = ['No', 'Recipe', 'CLN Step', 'EPD Time (s)', 'CLN 진행 (s)', 'Over Clean (s)', 'Over Clean (%)', ...(oeOn ? [`Over Etch ${params.overEtch}% 목표 (s)`, '실제−목표 (s)'] : []), '장비 EPD (s)', '차이 (계산−장비, s)'];
   const copy = async () => {
     const body = rows.map(r => [
       r.no, r.name, r.res?.stepName ?? '-', r.res?.epd ?? '-', r.res ? Math.round(r.res.stepDur * 10) / 10 : '-',
-      r.res?.overClean ?? '-', r.res?.overCleanPct ?? '-', r.res?.equipEpd ?? '-', r.res ? gap(r.res) ?? '-' : '-',
+      r.res?.overClean ?? '-', r.res?.overCleanPct ?? '-', ...(oeOn ? [r.res?.oeTarget ?? '-', r.res?.oeMargin ?? '-'] : []), r.res?.equipEpd ?? '-', r.res ? gap(r.res) ?? '-' : '-',
     ]);
     const sr = (lab: string, k: 'avg' | 'min' | 'max') =>
-      ['', lab, '', sEpd?.[k] ?? '-', sDur?.[k] ?? '-', sOc?.[k] ?? '-', sPct?.[k] ?? '-', sEq?.[k] ?? '-', sGap?.[k] ?? '-'];
+      ['', lab, '', sEpd?.[k] ?? '-', sDur?.[k] ?? '-', sOc?.[k] ?? '-', sPct?.[k] ?? '-', ...(oeOn ? [sOe?.[k] ?? '-', sOm?.[k] ?? '-'] : []), sEq?.[k] ?? '-', sGap?.[k] ?? '-'];
     if (await copyTableToClipboard(HEAD, [...body, sr('Avg.', 'avg'), sr('Min', 'min'), sr('Max', 'max')])) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -73,7 +76,7 @@ export const EpdCompareCard: React.FC<Props> = ({ rows, on, onToggle, params }) 
         </button>
         {on && (
           <span className="ml-auto flex items-center gap-2 text-[10.5px] text-[#475569]">
-            조건: Base {params.base}s · Smooth {params.smooth}s · 미분 {params.range}s · ROUND {params.round}
+            조건: Base {params.base}s · Smooth {params.smooth}s · 미분 {params.range}s · ROUND {params.round}{oeOn ? ` · Over Etch ${params.overEtch}%` : ''}
             <CopyImageButton compact fileName="EPD_Compare.png" />
             <button type="button" data-copy-ignore onClick={copy} className="flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-300 bg-white font-semibold cursor-pointer">
               {copied ? <Check className="w-3 h-3 text-[#059669]" /> : <Copy className="w-3 h-3 text-[#64748B]" />}
@@ -87,11 +90,11 @@ export const EpdCompareCard: React.FC<Props> = ({ rows, on, onToggle, params }) 
           <table className="w-full border-collapse text-[11px]">
             <thead>
               <tr className="bg-[#DDE3EA]">
-                {['No', 'Recipe', 'EPD Time', 'CLN 진행', 'Over Clean', '장비 EPD', '차이'].map(h => (
+                {['No', 'Recipe', 'EPD Time', 'CLN 진행', 'Over Clean', ...(oeOn ? [`Over Etch ${params.overEtch}% 목표`, '실제−목표'] : []), '장비 EPD', '차이'].map(h => (
                   <th key={h} className="px-2 py-1 border border-slate-400 font-bold text-[#0F172A] whitespace-nowrap">{h}</th>
                 ))}
                 <th className="px-2 py-1 border border-slate-400 font-bold text-[#0F172A] min-w-[260px]">
-                  CLN Step 진행 막대 <span className="font-semibold text-[#475569]">(초록 = EPD · 빨강 = Over Clean)</span>
+                  CLN Step 진행 막대 <span className="font-semibold text-[#475569]">(초록 = EPD · 빨강 = Over Clean{oeOn ? ' · 주황 = Over Etch 목표' : ''})</span>
                 </th>
               </tr>
             </thead>
@@ -118,6 +121,14 @@ export const EpdCompareCard: React.FC<Props> = ({ rows, on, onToggle, params }) 
                     <td className={`${td} text-[#BE123C] font-semibold whitespace-nowrap`}>
                       {e?.overClean !== null && e?.overClean !== undefined ? `${f1(e.overClean)}s (${f1(e.overCleanPct)}%)` : '-'}
                     </td>
+                    {oeOn && (
+                      <>
+                        <td className={`${td} text-[#C2410C] font-semibold`}>{e?.oeTarget !== null && e?.oeTarget !== undefined ? `${f1(e.oeTarget)}s` : '-'}</td>
+                        <td className={`${td} font-semibold ${e?.oeMargin !== null && e?.oeMargin !== undefined && e.oeMargin < 0 ? 'text-[#DC2626]' : 'text-[#334155]'}`} title="+ : 목표보다 더 진행 · − : 목표 전에 끝남">
+                          {e?.oeMargin !== null && e?.oeMargin !== undefined ? `${e.oeMargin > 0 ? '+' : ''}${e.oeMargin.toFixed(1)}s` : '-'}
+                        </td>
+                      </>
+                    )}
                     <td className={td}>{e?.equipEpd !== null && e?.equipEpd !== undefined ? `${f1(e.equipEpd)}s` : <span className="text-[#94A3B8]">기록 없음</span>}</td>
                     <td className={td}>{g === null ? '-' : `${g > 0 ? '+' : ''}${g.toFixed(1)}s`}</td>
                     <td className="px-2 py-1 border border-slate-400">
@@ -129,6 +140,9 @@ export const EpdCompareCard: React.FC<Props> = ({ rows, on, onToggle, params }) 
                               <div className="absolute inset-y-0 right-0 rounded-r-sm bg-[#FECDD3]" style={{ left: `${(e.epd / e.stepDur) * 100}%` }} />
                               <div className="absolute -inset-y-[2px] w-[3px] bg-[#059669]" style={{ left: `calc(${(e.epd / e.stepDur) * 100}% - 1.5px)` }} />
                             </>
+                          )}
+                          {e.oeTarget !== null && (
+                            <div className="absolute -inset-y-[2px] border-l-2 border-dashed border-[#EA580C]" style={{ left: `${Math.min(100, (e.oeTarget / e.stepDur) * 100)}%` }} title={`Over Etch 목표 ${f1(e.oeTarget)}s`} />
                           )}
                           {e.equipEpd !== null && e.equipEpd <= e.stepDur && (
                             <div className="absolute -inset-y-[2px] border-l-2 border-dashed border-[#475569]" style={{ left: `${(e.equipEpd / e.stepDur) * 100}%` }} title={`장비 EPD ${f1(e.equipEpd)}s`} />
@@ -147,6 +161,12 @@ export const EpdCompareCard: React.FC<Props> = ({ rows, on, onToggle, params }) 
                     <td className={`${td} font-bold text-[#047857]`}>{sEpd ? `${f1(sEpd[k])}s` : '-'}</td>
                     <td className={td}>{sDur ? `${f1(sDur[k])}s` : '-'}</td>
                     <td className={`${td} text-[#BE123C] font-semibold`}>{sOc ? `${f1(sOc[k])}s (${f1(sPct?.[k])}%)` : '-'}</td>
+                    {oeOn && (
+                      <>
+                        <td className={`${td} text-[#C2410C] font-semibold`}>{sOe ? `${f1(sOe[k])}s` : '-'}</td>
+                        <td className={td}>{sOm ? `${f1(sOm[k])}s` : '-'}</td>
+                      </>
+                    )}
                     <td className={td}>{sEq ? `${f1(sEq[k])}s` : '-'}</td>
                     <td className={td}>{sGap ? `${f1(sGap[k])}s` : '-'}</td>
                     <td className="px-2 py-1 border border-slate-400 text-[10.5px] text-[#475569]">

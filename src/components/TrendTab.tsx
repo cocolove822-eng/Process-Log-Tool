@@ -4,7 +4,7 @@ import { AnalysisFileResult, ParsedLogFile, RawLogRow } from '../types/pecvd';
 import { ManagerPortal, ManagerHeader } from './ManagerShell';
 import { changedSince, useStoredState } from '../utils/trendStore';
 import { EpdOverlay, MultiParamChart, MultiSeries, MultiStep } from './MultiParamChart';
-import { computeEpd, EPD_DEFAULT, EpdParams } from '../utils/epd';
+import { computeEpd, EPD_DEFAULT, EpdParams, epdParamsOf } from '../utils/epd';
 import { EpdCompareCard, EpdCompareRow } from './EpdCompareCard';
 import { autoAxisLayout } from '../utils/multiAxis';
 import { copyTextAndTables } from '../utils/richCopy';
@@ -295,6 +295,26 @@ const ManagerGroup: React.FC<{ tone: GraphTone; title: string; sub?: string; rig
   );
 };
 /** 그래프 영역의 구역 제목 띠 */
+/** EPD 조건 숫자 칸: 입력 중에는 글자 그대로 두고, 올바른 숫자일 때만 반영 (칸이 넓어 값이 잘리지 않음) */
+const EpdNumInput: React.FC<{ value: number; onCommit: (v: number) => void }> = ({ value, onCommit }) => {
+  const [draft, setDraft] = useState<string>(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      value={draft}
+      onChange={e => {
+        setDraft(e.target.value);
+        const v = parseFloat(e.target.value);
+        if (Number.isFinite(v) && v >= 0) onCommit(v);
+      }}
+      onBlur={() => setDraft(String(value))}
+      className="w-[64px] shrink-0 h-[22px] px-1.5 border border-slate-300 rounded-md bg-white text-[11px] font-semibold tabular-nums text-right text-[#0F172A] focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+    />
+  );
+};
+
 const SectionBand: React.FC<{ tone: 'a' | 'b'; title: string; detail?: string; desc: string }> = ({ tone, title, detail, desc }) => {
   const t = TONE[tone];
   return (
@@ -597,7 +617,9 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
   const setMultiGasHidden = multiIsCln ? setMultiGasHiddenCln : setMultiGasHiddenDepo;
   // NF3 Cleaning EPD (CLN Run · NF3가 가장 긴 CLN Step)
   const [epdOn, setEpdOn] = useStoredState<boolean>('trend.epdOn', true);
-  const [epdParams, setEpdParams] = useStoredState<EpdParams>('trend.epdParams', EPD_DEFAULT);
+  const [epdParamsRaw, setEpdParams] = useStoredState<EpdParams>('trend.epdParams', EPD_DEFAULT);
+  const epdP = useMemo(() => epdParamsOf(epdParamsRaw), [epdParamsRaw]);
+  const epdParams = epdP;
   const epdOverlay = useMemo<EpdOverlay | null>(() => {
     if (!multiIsCln || !epdOn || !multiFile) return null;
     const e = computeEpd(multiFile, epdParams);
@@ -621,6 +643,9 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
       overCleanPct: e.overCleanPct,
       atBase: e.atBase,
       noSignal: e.noSignal,
+      oeX: e.oeTarget !== null ? X(e.oeTarget) : null,
+      oeTarget: e.oeTarget,
+      oeMargin: e.oeMargin,
       params: e.params,
     };
   }, [multiIsCln, epdOn, multiFile, epdParams, results, timeAlignment]);
@@ -1008,7 +1033,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
           <div data-epd-manager className="space-y-1 pt-1.5 border-t border-slate-300">
             <div className="flex items-center justify-between">
               <label htmlFor="epd-toggle" className="text-[10.5px] font-bold text-[#047857] cursor-pointer select-none" title="A4 EPD 분석 엑셀 '방법1(미분)'과 같은 계산 · NF3가 가장 긴 CLN Step">
-                NF3 Cleaning EPD
+                P-EPD 산출 설정
               </label>
               <button
                 id="epd-toggle"
@@ -1023,33 +1048,25 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
             </div>
             {epdOn && (
               <>
-                <div className="grid grid-cols-2 gap-1">
+                <div data-epd-params className="rounded-lg border border-slate-300 bg-white divide-y divide-slate-200">
                   {([
-                    ['base', 'Base EPD', 's', 'EPD를 찾기 시작하는 시간 (CLN Step 시작 기준)'],
-                    ['smooth', 'Smooth', 's', 'Pressure 평균 구간'],
-                    ['range', '미분 범위', 's', '기울기 = (지금 평균 − 이 시간 전 평균) ÷ 이 시간'],
-                    ['round', 'ROUND', '자리', '기울기 반올림 소수 자리 · 0이 되는 첫 시점이 EPD'],
+                    ['base', 'Base EPD Time', 's', 'EPD를 찾기 시작하는 시간 (CLN Step 시작 기준)'],
+                    ['smooth', 'Graph Smooth', 's', 'Pressure 평균 구간'],
+                    ['range', '1차 미분 범위', 's', '기울기 = (지금 평균 − 이 시간 전 평균) ÷ 이 시간'],
+                    ['round', 'ROUND', '자리', '기울기 반올림 소수 자리'],
+                    ['overEtch', 'Over Etch', '%', 'EPD 이후 추가로 진행할 비율 · 목표 종료 = EPD × (1 + Over Etch ÷ 100) · 0이면 안 씀'],
                   ] as const).map(([k, label, unit, tip]) => (
-                    <label key={k} className="flex items-center gap-1 text-[10px] text-[#334155]" title={tip}>
-                      <span className="w-[46px] shrink-0 font-semibold">{label}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        step={k === 'round' ? 1 : 1}
-                        value={epdParams[k]}
-                        onChange={e => {
-                          const v = parseFloat(e.target.value);
-                          if (Number.isFinite(v) && v >= 0) setEpdParams(prev => ({ ...prev, [k]: v }));
-                        }}
-                        className="w-full min-w-0 px-1 py-0.5 border border-slate-300 rounded text-[10.5px] tabular-nums text-right"
-                      />
-                      <span className="text-[9.5px] text-[#94A3B8] w-4 shrink-0">{unit}</span>
+                    <label key={k} className="flex items-center gap-1.5 px-2 py-1 text-[10.5px] text-[#334155]" title={tip}>
+                      <span className="flex-1 min-w-0 font-semibold whitespace-nowrap">{label}</span>
+                      <EpdNumInput value={epdP[k]} onCommit={v => setEpdParams(prev => ({ ...epdParamsOf(prev), [k]: k === 'round' ? Math.round(v) : v }))} />
+                      <span className="w-6 shrink-0 text-[10px] text-[#64748B]">{unit}</span>
                     </label>
                   ))}
                 </div>
-                {JSON.stringify(epdParams) !== JSON.stringify(EPD_DEFAULT) && (
+                <div className="text-[9.5px] leading-snug text-[#64748B]">EPD = Base 이후 기울기가 음수(−)에서 0 이상으로 바뀌는 시점</div>
+                {JSON.stringify(epdP) !== JSON.stringify(EPD_DEFAULT) && (
                   <button type="button" onClick={() => setEpdParams(EPD_DEFAULT)} className="text-[10px] font-semibold text-[#64748B] hover:text-[#047857] cursor-pointer">
-                    기본 조건으로 (100 · 10 · 30 · 3)
+                    기본 조건으로 (100 · 10 · 30 · 3 · OE 0%)
                   </button>
                 )}
               </>

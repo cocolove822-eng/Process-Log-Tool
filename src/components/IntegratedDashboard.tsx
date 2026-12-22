@@ -37,7 +37,7 @@ import { normalizeCriteria } from '../utils/analyzer';
 import { interpolateCTCL } from '../utils/ctclParser';
 import { DashSections } from './DashGroups';
 import { SpcPanel } from './SpcPanel';
-import { computeEpd, EPD_DEFAULT, EpdParams } from '../utils/epd';
+import { computeEpd, EPD_DEFAULT, EpdParams, epdParamsOf } from '../utils/epd';
 import { HwTimelineView, HwTimelineLegend } from './HwTimelineView';
 import { ClnTimelineView, ClnTimelineLegend, ClnHwTable, clnHwCells, CLN_HW_COLS } from './ClnTimelineView';
 import { SequenceCheckPanel } from './SequenceCheckPanel';
@@ -738,7 +738,8 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
   };
 
   // NF3 Cleaning EPD: 그래프 분석과 같은 조건 (Run 파일별 한 번 계산)
-  const [epdParams] = useStoredState<EpdParams>('trend.epdParams', EPD_DEFAULT);
+  const [epdParamsRaw] = useStoredState<EpdParams>('trend.epdParams', EPD_DEFAULT);
+  const epdParams = useMemo(() => epdParamsOf(epdParamsRaw), [epdParamsRaw]);
   const epdByFile = useMemo(() => {
     const m = new Map<string, NonNullable<ReturnType<typeof computeEpd>>>();
     results.forEach(r => {
@@ -1748,7 +1749,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       <th className={TINT_RPSC_TH2} title="Ar Ignition 구간 RPSC Forward 평균">IGN.</th>
                       <th className={TINT_RPSC_TH2} title="Oxy.NF3 실제 평균">Oxy.NF3</th>
                       <th className={TINT_RPSC_TH2} title="Oxy.Ar 실제 평균">Oxy.Ar</th>
-                      <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN Step 시작부터 Pressure 기울기가 0이 된 시점"><div>EPD</div><div>Time</div></th>
+                      <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN Step 시작 기준 · Base 이후 Pressure 기울기가 음수에서 0 이상으로 바뀌는 시점"><div>EPD</div><div>Time</div></th>
                       <th className={`${TINT_RPSC_TH2} leading-tight`} title="EPD 이후 CLN Step이 더 진행된 시간"><div>Over</div><div>Clean</div></th>
                       <th className={`${TINT_RPSC_TH2} leading-tight`} title="Over Clean ÷ CLN Step 시간"><div>Over</div><div>Clean</div></th>
                     </>
