@@ -11,6 +11,7 @@ import {
 import { AnalysisFileResult, HeaterChannelDef, ParsedLogFile, RawLogRow } from '../types/pecvd';
 import { evaluateFind, FindCond, FindField, FindPositionBar, newCond, RawConditionFinder } from './RawConditionFinder';
 import { resolveDynamicHeaterChannels } from '../utils/csvParser';
+import { detectCleaningSteps, isOnText, rawKey } from '../utils/cleaning';
 import { ManagerHeader, ManagerPortal, ManagerSectionTitle } from './ManagerShell';
 
 interface RawDataTabProps {
@@ -66,7 +67,7 @@ const OVERSCAN = 25;   // Pre-rendered buffer rows above & below viewport for 60
 import {
   TINT_FIXED_TH1, TINT_FIXED_TH2, TINT_RF_TH1, TINT_RF_TH2, TINT_PRES_TH1, TINT_PRES_TH2,
   TINT_LIFT_TH1, TINT_LIFT_TH2, TINT_MATCHER_TH1, TINT_MATCHER_TH2, TINT_GAS_TH1, TINT_GAS_TH2,
-  TINT_HEAT_TH1, TINT_HEAT_TH2,
+  TINT_HEAT_TH1, TINT_HEAT_TH2, TINT_RPSC_TH1, TINT_RPSC_TH2,
 } from '../utils/tableTints';
 
 /**
@@ -210,6 +211,18 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
       { id: 'side_in_5', name: 'SideIn5', rawSetName: 'Side 1 In 5 Set', rawActName: 'Side 1 In 5' },
     ];
   }, [activeFile, results]);
+
+  // NF3 Cleaning Log: CLN Step(★) · RPSC 열 묶음 (NF3 Gas를 쓰는 Log만)
+  const clnSteps = useMemo(() => new Set(activeFile ? detectCleaningSteps(activeFile) : []), [activeFile]);
+  const rpsc = useMemo(() => {
+    if (!activeFile || !activeFile.rows.some(r => (r.oxyNF3Set ?? 0) > 0)) return null;
+    return {
+      kOn: rawKey(activeFile, 'RPSC On Set', 'RPSC On'),
+      kPlasma: rawKey(activeFile, 'RPSC Plasma ON', 'RPSC Plasma'),
+    };
+  }, [activeFile]);
+  const RPSC_N = rpsc ? 4 : 0;
+  const onOff = (r: RawLogRow, k: string | null | undefined): string | null => (k ? (isOnText(r.allValues?.[k]) ? 'On' : 'Off') : null);
 
   const getZoneValues = (row: RawLogRow, zone: HeaterChannelDef) => {
     // 1. Try row.dynamicHeaters
@@ -391,6 +404,13 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
       num(`gas:${g.key}:act`, `${g.name} Act`, 'Process Gas', 'sccm', g.actGetter);
       devPct(`gas:${g.key}:dev`, `${g.name} |편차|`, 'Process Gas', r => g.setGetter(r), r => g.actGetter(r), `gas:${g.key}:act`);
     });
+    // RPSC (NF3 Cleaning Log)
+    if (rpsc) {
+      if (rpsc.kOn) f.push({ key: 'rpscOn', label: 'RPSC On Set', group: 'RPSC', kind: 'text', hlKey: 'rpscOn', options: ['On', 'Off'], get: r => onOff(r, rpsc.kOn) });
+      if (rpsc.kPlasma) f.push({ key: 'rpscPlasma', label: 'RPSC Plasma ON', group: 'RPSC', kind: 'text', hlKey: 'rpscPlasma', options: ['On', 'Off'], get: r => onOff(r, rpsc.kPlasma) });
+      num('rpscFwd', 'RPSC Forward', 'RPSC', 'W', r => r.rpscForward);
+      num('rpscRef', 'RPSC Reflect', 'RPSC', 'W', r => r.rpscReflect);
+    }
     // Lift
     num('spSet', 'Spacing Set', 'Lift Spacing', 'mils', r => r.liftSpacingSet);
     num('spAct', 'Spacing Act', 'Lift Spacing', 'mils', r => r.liftSpacing);
@@ -436,7 +456,7 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
     });
     return f;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeFile, usedGases, activeHeaterZones, hasLiftVel, hasLiftAcc]);
+  }, [activeFile, usedGases, activeHeaterZones, hasLiftVel, hasLiftAcc, rpsc]);
 
   const [findConds, setFindConds] = useStoredState<FindCond[]>('raw:findConds', () => [newCond('refl', '>=', '')]);
   const [findJoin, setFindJoin] = useStoredState<'and' | 'or'>('raw:findJoin', 'and');
@@ -732,6 +752,7 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
                             S{s.step}
                           </span>
                           <span className="truncate text-[11px] font-medium text-[#0F172A]">
+                            {clnSteps.has(s.step) && <span className="text-[#0284C7] mr-0.5" title="CLN Main Step (NF3 Cleaning)">★</span>}
                             {s.stepName}
                           </span>
                         </div>
@@ -855,7 +876,7 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
               style={{
                 width:
                   STEP_TIME_COL_WIDTHS.reduce((a, b) => a + b, 0) +
-                  (usedGases.length * 2 + 4 + 6 + 5 + 5 + activeHeaterZones.length * 2) * UNIFORM_COL_WIDTH,
+                  (usedGases.length * 2 + RPSC_N + 4 + 6 + 5 + 5 + activeHeaterZones.length * 2) * UNIFORM_COL_WIDTH,
                 minWidth: '100%',
               }}
             >
@@ -863,7 +884,7 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
                 {STEP_TIME_COL_WIDTHS.map((w, i) => (
                   <col key={`st${i}`} style={{ width: w }} />
                 ))}
-                {Array.from({ length: usedGases.length * 2 + 4 + 6 + 5 + 5 + activeHeaterZones.length * 2 }, (_, i) => (
+                {Array.from({ length: usedGases.length * 2 + RPSC_N + 4 + 6 + 5 + 5 + activeHeaterZones.length * 2 }, (_, i) => (
                   <col key={`u${i}`} style={{ width: UNIFORM_COL_WIDTH }} />
                 ))}
               </colgroup>
@@ -876,6 +897,11 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
                   {usedGases.length > 0 && (
                     <th colSpan={usedGases.length * 2} className={TINT_GAS_TH1}>
                       Process Gas (sccm)
+                    </th>
+                  )}
+                  {rpsc && (
+                    <th colSpan={4} className={TINT_RPSC_TH1} title="RPSC (Remote Plasma Source) · NF3 Cleaning">
+                      RPSC
                     </th>
                   )}
                   <th colSpan={4} className={TINT_LIFT_TH1}>
@@ -922,6 +948,16 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
                       </th>
                     </React.Fragment>
                   ))}
+
+                  {/* RPSC (NF3 Cleaning Log) */}
+                  {rpsc && (
+                    <>
+                      <th className={TINT_RPSC_TH2} title={rpsc.kOn ?? 'Log에 열 없음'}>On Set</th>
+                      <th className={TINT_RPSC_TH2} title={rpsc.kPlasma ?? 'Log에 열 없음'}>Plasma ON</th>
+                      <th className={`${TINT_RPSC_TH2} text-[#0369A1] font-bold`} title="RPSC Forward (W)">Fwd (W)</th>
+                      <th className={`${TINT_RPSC_TH2} text-[#0369A1] font-bold`} title="RPSC Reflect (W)">Reflect (W)</th>
+                    </>
+                  )}
 
                   {/* 5. Lift */}
                   <th className={TINT_LIFT_TH2}>Spacing Set</th>
@@ -1038,8 +1074,9 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
                         <td
                           className={`py-1 px-2 text-center font-bold text-slate-900 border border-slate-400 z-10 truncate ${nameCellBg} group-hover:bg-[#EFF6FF]`}
                           style={stickyStyle(4)}
-                          title={`행 #${r.rowIndex.toLocaleString()} | ${r.stepName}`}
+                          title={`행 #${r.rowIndex.toLocaleString()} | ${r.stepName}${clnSteps.has(r.step) ? ' · CLN Main Step' : ''}`}
                         >
+                          {clnSteps.has(r.step) && <span className="text-[#0284C7] mr-0.5">★</span>}
                           {r.stepName}
                         </td>
                         <td
@@ -1060,6 +1097,22 @@ export const RawDataTab: React.FC<RawDataTabProps> = ({
                             </td>
                           </React.Fragment>
                         ))}
+
+                        {/* RPSC (NF3 Cleaning Log) */}
+                        {rpsc && (
+                          <>
+                            {([['rpscOn', rpsc.kOn], ['rpscPlasma', rpsc.kPlasma]] as const).map(([hk, k]) => {
+                              const v = onOff(r, k);
+                              return (
+                                <td key={hk} className={`py-1 px-1 text-center border border-slate-400${hc(hk)}`}>
+                                  <span className={v === 'On' ? 'text-[#0284C7] font-bold' : 'text-[#94A3B8] font-medium'}>{v ?? '-'}</span>
+                                </td>
+                              );
+                            })}
+                            <td className={`py-1 px-1 text-center font-bold text-[#0369A1] border border-slate-400${hc('rpscFwd')}`}>{fmtNum(r.rpscForward, 0)}</td>
+                            <td className={`py-1 px-1 text-center font-bold text-[#0369A1] border border-slate-400${hc('rpscRef')}`}>{fmtNum(r.rpscReflect, 1)}</td>
+                          </>
+                        )}
 
                         {/* 5. Lift */}
                         <td className={`py-1 px-1 text-center text-slate-800 font-bold border border-slate-400${hc('spSet')}`}>
