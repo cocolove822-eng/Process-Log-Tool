@@ -203,7 +203,7 @@ const MULTI_COLORS: Record<string, string> = {
   pyroPN2: '#A16207',
   pyroAr: '#64748B',
   pyroH2: '#F97316',
-  oxyNF3: '#EA580C',
+  oxyNF3: '#CA8A04',
   oxyAr: '#059669',
   rpscForward: '#DC2626',
   rpscReflect: '#BE123C',
