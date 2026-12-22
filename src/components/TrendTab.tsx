@@ -248,9 +248,9 @@ export function recipeUsedGasIds(file: ParsedLogFile): string[] {
 /* ------------------------------------------------------------------ */
 type GraphTone = 'common' | 'a' | 'b';
 const TONE: Record<GraphTone, { box: string; head: string; title: string; dot: string; mark: string }> = {
-  common: { box: 'border-slate-300', head: 'bg-[#DBE1E9] border-slate-300', title: 'text-[#334155]', dot: 'bg-[#64748B]', mark: '⚙' },
-  a: { box: 'border-[#C4B5FD]', head: 'bg-[#DFD7F5] border-[#C4B5FD]', title: 'text-[#5B21B6]', dot: 'bg-[#7C3AED]', mark: 'A' },
-  b: { box: 'border-[#93C5FD]', head: 'bg-[#D3E2F5] border-[#93C5FD]', title: 'text-[#1D4ED8]', dot: 'bg-[#2563EB]', mark: 'B' },
+  common: { box: 'border-slate-300', head: 'bg-[#E0E6EE] border-slate-300', title: 'text-[#334155]', dot: 'bg-[#64748B]', mark: '⚙' },
+  a: { box: 'border-[#C4B5FD]', head: 'bg-[#E9E1FF] border-[#C4B5FD]', title: 'text-[#5B21B6]', dot: 'bg-[#7C3AED]', mark: 'A' },
+  b: { box: 'border-[#93C5FD]', head: 'bg-[#D8E7FA] border-[#93C5FD]', title: 'text-[#1D4ED8]', dot: 'bg-[#2563EB]', mark: 'B' },
 };
 /** Ⓐ · Ⓑ 표시 동그라미 */
 export const ToneMark: React.FC<{ tone: GraphTone; size?: number }> = ({ tone, size = 18 }) => (
@@ -273,7 +273,7 @@ const ManagerGroup: React.FC<{ tone: GraphTone; title: string; sub?: string; rig
   const [open, setOpen] = useStoredState<boolean>(`trend.group.${tone}`, true);
   const t = TONE[tone];
   return (
-    <div data-manager-group={tone} className={`rounded-xl border bg-[#E7EBF1] overflow-hidden ${t.box}`}>
+    <div data-manager-group={tone} className={`rounded-xl border bg-[#E2E6EC] overflow-hidden ${t.box}`}>
       <div className={`flex items-center gap-1.5 px-2 py-1.5 ${open ? 'border-b' : ''} ${t.head}`}>
         <button
           type="button"
@@ -825,7 +825,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
         {/* Section 2: 시간축 기준 설정 */}
         <div className="space-y-1 pt-1 border-t border-slate-300">
           <span className="text-[10.5px] font-bold text-[#334155] block">시간축 기준 설정</span>
-          <div className="grid grid-cols-1 gap-1 bg-[#E2E8F0] p-0.5 rounded-xl border border-slate-300">
+          <div className="grid grid-cols-1 gap-1 bg-[#E0E6EE] p-0.5 rounded-xl border border-slate-300">
             <button
               type="button"
               onClick={() => setTimeAlignment('elapsed')}
@@ -906,7 +906,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
         {/* ── Ⓐ Run 상세 분석: 한 Run의 여러 Parameter (통합 그래프) ── */}
         <ManagerGroup tone="a" title="Run 상세 분석" sub="한 Run의 여러 Parameter">
         {/* Section 1: 통합 그래프 (Run 1개의 여러 Parameter를 한 그래프에, 좌·우 2축) */}
-        <div className="space-y-1.5 rounded-xl border border-[#D6CCF7] bg-[#E4DEF5] p-2" data-multi-manager>
+        <div className="space-y-1.5 rounded-xl border border-[#D6CCF7] bg-[#E8E2F9] p-2" data-multi-manager>
           <div className="flex items-center justify-between text-[10.5px]">
             <span className="flex items-center gap-1.5 font-bold text-[#5B21B6]">
               <span className="w-1 h-3.5 rounded-full bg-[#7C3AED]" />
@@ -1026,8 +1026,8 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
         </div>
         {/* NF3 Cleaning EPD (CLN Run만) */}
         {multiOn && multiIsCln && (
-          <div data-epd-manager className="mt-2 rounded-xl border border-[#9EE3BD] bg-[#DAEBE0] overflow-hidden">
-            <div className={`flex items-center justify-between px-2 py-1.5 bg-[#C8E0D1] ${epdOn ? 'border-b border-[#9EE3BD]' : ''}`}>
+          <div data-epd-manager className="mt-2 rounded-xl border border-[#9EE3BD] bg-[#D8E9DE] overflow-hidden">
+            <div className={`flex items-center justify-between px-2 py-1.5 bg-[#D3EBDC] ${epdOn ? 'border-b border-[#9EE3BD]' : ''}`}>
               <label htmlFor="epd-toggle" className="flex items-center gap-1.5 text-[10.5px] font-bold text-[#047857] cursor-pointer select-none" title="A4 EPD 분석 엑셀 '방법1(미분)'과 같은 계산 · NF3가 가장 긴 CLN Step">
                 <span className="w-1 h-3.5 rounded-full bg-[#059669]" />
                 P-EPD 산출 설정
@@ -1053,7 +1053,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
                     ['round', 'ROUND', '', '기울기 반올림 소수 자리', 'col-span-2'],
                     ['overEtch', 'Over Etch', '%', 'Over Etch 시 = EPD × (1 + Over Etch ÷ 100) · 0이면 안 씀', 'col-span-2'],
                   ] as const).map(([k, label, unit, tip, span]) => (
-                    <label key={k} className={`${span} block min-w-0 px-1 pt-1 pb-1 rounded-lg border border-[#B5E6C8] bg-[#EFF7F1]`} title={tip}>
+                    <label key={k} className={`${span} block min-w-0 px-1 pt-1 pb-1 rounded-lg border border-[#B5E6C8] bg-[#DFE7E1]`} title={tip}>
                       <span className="block px-0.5 text-[9.5px] font-semibold text-[#475569] whitespace-nowrap">{label}</span>
                       <span className="mt-0.5 relative block">
                         <EpdNumInput value={epdP[k]} unitPad={!!unit} onCommit={v => setEpdParams(prev => ({ ...epdParamsOf(prev), [k]: k === 'round' ? Math.round(v) : v }))} />
@@ -1082,7 +1082,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
           <div className="flex items-center justify-between gap-1">
             <span className="text-[10.5px] font-bold text-[#334155] whitespace-nowrap">그래프 배치</span>
           </div>
-          <div className="grid grid-cols-3 gap-1 bg-[#E2E8F0] p-0.5 rounded-xl border border-slate-300" role="radiogroup" aria-label="그래프 배치">
+          <div className="grid grid-cols-3 gap-1 bg-[#E0E6EE] p-0.5 rounded-xl border border-slate-300" role="radiogroup" aria-label="그래프 배치">
             {([1, 2, 3] as const).map(n => (
               <button
                 key={n}

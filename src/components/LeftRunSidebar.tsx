@@ -234,7 +234,7 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
         onDragOver={handleSidebarDragOver}
         onDragLeave={handleSidebarDragLeave}
         onDrop={handleSidebarDrop}
-        className={`h-[calc(100vh-60px)] sticky top-[57px] flex flex-col bg-[#E6EBF1] border-r ${
+        className={`h-[calc(100vh-60px)] sticky top-[57px] flex flex-col bg-[#E1E6EC] border-r ${
           isDraggingSidebar ? 'border-[#2563EB] ring-2 ring-[#2563EB]/40 bg-blue-50/20' : 'border-slate-400'
         } transition-all duration-200 select-none shrink-0 z-20 ${sidebarWidthClass} relative`}
       >
@@ -252,7 +252,7 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
         )}
 
         {/* 1. Sidebar Top Header */}
-        <div className="p-2 border-b border-slate-300 bg-[#E2E8F0] flex items-center justify-between gap-1">
+        <div className="p-2 border-b border-slate-300 bg-[#E0E6EE] flex items-center justify-between gap-1">
           {!isCollapsed && (
             <div className="flex items-center gap-1.5 truncate">
               <div className="w-6 h-6 rounded-lg bg-[#2563EB]/10 text-[#2563EB] flex items-center justify-center shrink-0">
@@ -282,7 +282,7 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
 
         {/* 2. Top Segmented Tabs (Run 목록 / 분석 설정 / 사용설명서) */}
         {!isCollapsed ? (
-          <div className="p-1 border-b border-slate-300 bg-[#E2E8F0]">
+          <div className="p-1 border-b border-slate-300 bg-[#E0E6EE]">
             <div className="grid grid-cols-3 gap-0.5 bg-slate-300/80 p-0.5 rounded-lg text-[10.5px] font-semibold">
               <button
                 type="button"
@@ -377,7 +377,7 @@ export const LeftRunSidebar: React.FC<LeftRunSidebarProps> = ({
           <>
             {!isCollapsed ? (
               <div
-                className="px-1.5 py-1.5 border-b border-slate-300 bg-[#E6EBF1] flex items-center gap-1.5"
+                className="px-1.5 py-1.5 border-b border-slate-300 bg-[#E1E6EC] flex items-center gap-1.5"
                 onDragOver={e => {
                   e.preventDefault();
                   e.stopPropagation();
