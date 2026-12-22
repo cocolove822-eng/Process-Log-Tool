@@ -498,7 +498,7 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
                     style={{ left: `${a}%`, width: `${Math.max(0, b - a)}%`, backgroundColor: c.bg, borderColor: c.border, color: c.text }}
                     title={`Step ${st.step} ${st.stepName} (${st.start.toFixed(1)} ~ ${st.end.toFixed(1)} s)`}
                   >
-                    {b - a > 6 ? `Step ${st.step}${b - a > 12 ? ` (${st.stepName})` : ''}` : `S${st.step}`}
+                    {b - a > 6 ? (b - a <= 12 && /^(CLN|AR_?IGN)/i.test(st.stepName || '') ? st.stepName : `Step ${st.step}${b - a > 12 ? ` (${st.stepName})` : ''}`) : `S${st.step}`}
                   </div>
                 );
               })}

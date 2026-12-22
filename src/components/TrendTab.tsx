@@ -77,7 +77,7 @@ interface MetricDefinition {
   id: string;
   name: string;
   unit: string;
-  category: 'RF' | 'Reflect' | 'Matcher' | 'Pressure' | 'Gas' | 'Heater' | 'Lift';
+  category: 'RF' | 'Reflect' | 'Matcher' | 'Pressure' | 'Gas' | 'Heater' | 'Lift' | 'RPSC';
   getter: (r: RawLogRow) => number;
 }
 
@@ -137,6 +137,14 @@ export const CATEGORY_STYLES: Record<MetricDefinition['category'], {
     textColor: '#B91C1C',
     lightTextColor: '#B91C1C',
   },
+  RPSC: {
+    name: 'RPSC',
+    dotColor: '#0284C7',
+    badgeBg: '#E0F2FE',
+    badgeBorder: '#7DD3FC',
+    textColor: '#0369A1',
+    lightTextColor: '#0369A1',
+  },
   Lift: {
     name: 'Lift Spacing',
     dotColor: '#4F46E5',
@@ -145,6 +153,34 @@ export const CATEGORY_STYLES: Record<MetricDefinition['category'], {
     textColor: '#4338CA',
     lightTextColor: '#4338CA',
   },
+};
+
+/** RPSC On/Off 신호 (원본 열 'RPSC Plasma ON' · 'RPSC On Set') → 1 = On · 0 = Off · 열 없으면 NaN */
+const RPSC_SIG_NAMES: Record<string, string[]> = {
+  plasma: ['rpscplasmaon', 'rpscplasma'],
+  onset: ['rpsconset', 'rpscon'],
+};
+const sigKeyCache = new Map<string, string | null>();
+const rpscSignal = (r: RawLogRow, kind: 'plasma' | 'onset'): number => {
+  const av = r.allValues;
+  if (!av) return NaN;
+  const keys = Object.keys(av);
+  const cacheId = `${kind}|${keys.length}|${keys[0] ?? ''}|${keys[keys.length - 1] ?? ''}`;
+  let k = sigKeyCache.get(cacheId);
+  if (k === undefined) {
+    const norm = (x: string) => x.toLowerCase().replace(/[\s._\-()]/g, '');
+    k = null;
+    for (const n of RPSC_SIG_NAMES[kind]) {
+      const f = keys.find(x => norm(x) === n);
+      if (f) {
+        k = f;
+        break;
+      }
+    }
+    sigKeyCache.set(cacheId, k);
+  }
+  if (!k) return NaN;
+  return /^(on|1|true|enable|enabled)$/i.test(String(av[k] ?? '').trim()) ? 1 : 0;
 };
 
 const STANDARD_METRICS: MetricDefinition[] = [
@@ -165,6 +201,10 @@ const STANDARD_METRICS: MetricDefinition[] = [
   { id: 'pyroH2', name: 'Pyro.H2', unit: 'sccm', category: 'Gas', getter: r => r.pyroH2 },
   { id: 'oxyNF3', name: 'Oxy.NF3', unit: 'sccm', category: 'Gas', getter: r => r.oxyNF3 },
   { id: 'oxyAr', name: 'Oxy.Ar', unit: 'sccm', category: 'Gas', getter: r => r.oxyAr },
+  { id: 'rpscForward', name: 'RPSC Forward Power', unit: 'W', category: 'RPSC', getter: r => r.rpscForward },
+  { id: 'rpscReflect', name: 'RPSC Reflect Power', unit: 'W', category: 'RPSC', getter: r => r.rpscReflect },
+  { id: 'rpscPlasma', name: 'RPSC Plasma ON (1=On)', unit: 'On/Off', category: 'RPSC', getter: r => rpscSignal(r, 'plasma') },
+  { id: 'rpscOnSet', name: 'RPSC On Set (1=On)', unit: 'On/Off', category: 'RPSC', getter: r => rpscSignal(r, 'onset') },
   { id: 'gateIn1', name: 'Gate In 1 (Temp)', unit: '℃', category: 'Heater', getter: r => r.gateIn1 },
   { id: 'windowIn3', name: 'Window In 3 (Temp)', unit: '℃', category: 'Heater', getter: r => r.windowIn3 },
   { id: 'liftSpacing', name: 'Lift Spacing', unit: 'mils', category: 'Lift', getter: r => r.liftSpacing },
@@ -192,6 +232,10 @@ const MULTI_COLORS: Record<string, string> = {
   pyroH2: '#F97316',
   oxyNF3: '#A855F7',
   oxyAr: '#94A3B8',
+  rpscForward: '#0284C7',
+  rpscReflect: '#BE123C',
+  rpscPlasma: '#DC2626',
+  rpscOnSet: '#7C3AED',
   gateIn1: '#B91C1C',
   windowIn3: '#BE185D',
   liftSpacing: '#4F46E5',
@@ -295,6 +339,12 @@ const SectionBand: React.FC<{ tone: 'a' | 'b'; title: string; detail?: string; d
 
 /** 통합 그래프 기본 항목 (Depo 기본): T/V Pressure · RF Forward Power + Recipe 사용 Gas 전부 */
 const MULTI_DEFAULT_IDS = ['tvPressure', 'rfForwardAct'];
+/** CLN(NF3 Cleaning) Run 기본 항목 (통합 그래프: Gas는 Recipe 기준 자동) */
+const MULTI_CLN_DEFAULT_IDS = ['tvPressure', 'tvPosition', 'rpscForward'];
+const CLN_METRIC_IDS = ['rpscForward', 'rpscReflect', 'tvPressure', 'tvPosition'];
+/** CLN Step 이름 (좁은 Step 띠에서도 번호 대신 이름 표시) */
+const CLN_STEP_RE = /^(CLN|AR_?IGN)/i;
+const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));
 /** Parameter 선택 기본 4종 */
 const DEFAULT_METRIC_IDS = ['rfForwardAct', 'rfReflect', 'tvPressure', 'pyroSiH4'];
 
@@ -327,6 +377,11 @@ export interface ExcelAxisFormat {
 }
 
 export function getRfOnOffsetSec(file: ParsedLogFile, res?: AnalysisFileResult): number {
+  // 0. NF3 Cleaning Run: 첫 CLN Step의 NF3 On(= CLN1 시작)을 0초로
+  if (res?.isCleaning) {
+    const nf3On = file.rows.find(r => (r.oxyNF3Set ?? 0) > 0);
+    if (nf3On) return nf3On.elapsedSec;
+  }
   // 1. 해당 res가 가리키는 스텝이 실제로 실질적인 RF 방전(>= 50W)을 포함하는 유효 스텝인 경우 우선 채택
   const depoStep = res?.depoStep ?? file.manualDepoStep;
   const depoRows = depoStep !== undefined && depoStep !== null ? file.rows.filter(r => r.step === depoStep) : [];
@@ -395,7 +450,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
     }
   };
   // Parameter 선택: 처음에는 기본 4종 (RF Forward Power · RF Reflect Power · T/V Pressure · SiH4)
-  const [selectedMetrics, setSelectedMetrics] = useStoredState<string[]>('trend.selectedMetrics', DEFAULT_METRIC_IDS);
+  const [selectedMetricsStored, setSelectedMetricsStored] = useStoredState<string[]>('trend.selectedMetrics', DEFAULT_METRIC_IDS);
   // 선택한 Recipe id 목록 (처음에는 아무것도 선택 안 함). 비어 있으면 전체 표시, 있으면 선택한 Recipe만 그래프에 표시
   const [selectedRecipeIds, setSelectedRecipeIdsState] = useState<string[]>(() => persistedRecipeSelection);
   const setSelectedRecipeIds = (next: string[] | ((prev: string[]) => string[])) => {
@@ -436,7 +491,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
   // 통합 그래프 (Run 1개의 여러 Parameter를 한 그래프에, 좌·우 2축)
   const [multiOn, setMultiOn] = useStoredState<boolean>('trend.multiOn', true);
   const [multiRunId, setMultiRunId] = useStoredState<string>('trend.multiRunId', '');
-  const [multiMetrics, setMultiMetrics] = useStoredState<string[]>('trend.multiMetrics', MULTI_DEFAULT_IDS);
+  const [multiMetricsStored, setMultiMetricsStored] = useStoredState<string[]>('trend.multiMetrics', MULTI_DEFAULT_IDS);
   /** 사용자가 직접 바꾼 축 (없으면 좌측) */
   const [multiSideOverride, setMultiSideOverride] = useStoredState<Record<string, 'L' | 'R'>>('trend.multiSideManual', {});
   /** 뺀 Gas (Recipe 사용 Gas는 처음에 모두 표시, 빼면 여기에 저장) */
@@ -459,6 +514,13 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
   const visibleFiles = useMemo(() => {
     return files.filter(f => visibleFileIds[f.id] !== false);
   }, [files, visibleFileIds]);
+  // NF3 Cleaning Run 여부 (파일의 첫 분석 결과 기준)
+  const isClnFile = (id: string | undefined) => !!id && !!results.find(r => r.fileId === id)?.isCleaning;
+  // Parameter 기본 4종: 보이는 Run이 모두 CLN이면 CLN 기본 (RPSC Forward · RPSC Reflect · T/V Pressure · T/V Position)
+  const allClnVisible = visibleFiles.length > 0 && visibleFiles.every(f => isClnFile(f.id));
+  const selectedMetrics = allClnVisible && sameSet(selectedMetricsStored, DEFAULT_METRIC_IDS) ? CLN_METRIC_IDS : selectedMetricsStored;
+  const setSelectedMetrics = (next: string[] | ((prev: string[]) => string[])) =>
+    setSelectedMetricsStored(typeof next === 'function' ? next(selectedMetrics) : next);
 
   // Step 기준 Run은 Recipe 선택과 상관없이 유지 (없는 파일일 때만 첫 파일로)
   useEffect(() => {
@@ -545,6 +607,11 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
     () => files.find(f => f.id === multiRunId) || visibleFiles[0] || files[0],
     [files, multiRunId, visibleFiles],
   );
+  // 통합 그래프 기본: CLN Run이면 T/V Pressure · T/V Position · RPSC Forward (+ Recipe Gas)
+  const multiIsCln = isClnFile(multiFile?.id);
+  const multiMetrics = multiIsCln && sameSet(multiMetricsStored, MULTI_DEFAULT_IDS) ? MULTI_CLN_DEFAULT_IDS : multiMetricsStored;
+  const setMultiMetrics = (next: string[] | ((prev: string[]) => string[])) =>
+    setMultiMetricsStored(typeof next === 'function' ? next(multiMetrics) : next);
   const multiData = useMemo(() => {
     if (!multiFile) return null;
     const res = results.find(r => r.fileId === multiFile.id);
@@ -718,7 +785,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
-              RF On 정렬 (0.0s = Depo)
+              RF On 정렬 (0.0s = Depo · CLN은 NF3 On)
             </button>
           </div>
         </div>
@@ -1050,8 +1117,8 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
             <div className="flex items-center gap-1 text-[9.5px]">
               <button
                 type="button"
-                onClick={() => setSelectedMetrics(DEFAULT_METRIC_IDS)}
-                title="RF Forward Power · RF Reflect Power · T/V Pressure · SiH4"
+                onClick={() => setSelectedMetricsStored(DEFAULT_METRIC_IDS)}
+                title={allClnVisible ? 'RPSC Forward · RPSC Reflect · T/V Pressure · T/V Position (CLN)' : 'RF Forward Power · RF Reflect Power · T/V Pressure · SiH4'}
                 className="text-[#2563EB] hover:underline cursor-pointer font-bold"
               >
                 기본 4종
@@ -2661,7 +2728,9 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
       ctx.font = FONT_BADGE;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const label = '0.0 RF On';
+      const visRes = files.filter(f => visibleFileIds[f.id] !== false).map(f => results.find(r => r.fileId === f.id));
+      const nCln = visRes.filter(r => r?.isCleaning).length;
+      const label = nCln === 0 ? '0.0 RF On' : nCln === visRes.length ? '0.0 NF3 On' : '0.0 RF On · NF3 On';
       const lw = ctx.measureText(label).width;
       ctx.fillStyle = 'rgba(254, 242, 242, 0.98)';
       ctx.fillRect(Math.round(zeroX - lw / 2 - 5), padTop + 3, Math.round(lw + 10), 16);
@@ -3217,7 +3286,7 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
                     {widthPct > 15
                       ? `Step ${step.step} (${step.stepName})`
                       : widthPct > 6
-                      ? `Step ${step.step}`
+                      ? CLN_STEP_RE.test(step.stepName || '') ? step.stepName : `Step ${step.step}`
                       : `S${step.step}`}
                   </span>
                 </div>
