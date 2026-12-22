@@ -1,4 +1,4 @@
-import type { AnalysisFileResult, CleaningStepInfo, ParsedLogFile, RawLogRow } from '../types/pecvd';
+import type { AnalysisFileResult, CleaningStepInfo, ClnTimeline, ClnTlPoint, ParsedLogFile, RawLogRow } from '../types/pecvd';
 
 /**
  * NF3 Cleaning Log 분석
@@ -107,7 +107,141 @@ export function cleaningStepInfo(file: ParsedLogFile, step: number): CleaningSte
     powerRatio: rpscFwdAvg !== null && ignPowerAvg ? r1(rpscFwdAvg / ignPowerAvg) : null,
     rpscLogged,
     plasmaLogged,
+    tl: cleaningTimeline(file, step, ignStep, rpscFwdAvg),
   };
+}
+
+/** 같은 행(0.15초 안)은 동시로 봄 */
+const SAME = 0.15;
+
+/**
+ * CLN 타임라인 시점
+ *  - Ignition: Ar On → RPSC On Set → Plasma On (첫 CLN Step 줄에만)
+ *  - Step 시작: NF3 On(또는 Set 변경) · RPSC Power 도달 · T/V 동작 · (이상) Plasma Off
+ *  - Step 끝: 마지막 CLN Step이면 NF3 Off → RPSC On Set Off → Plasma Off (허용 없음, 다음 Pump Step까지 찾음)
+ */
+export function cleaningTimeline(file: ParsedLogFile, step: number, ignStep: number | null, rpscFwdAvg: number | null): ClnTimeline {
+  const rows = file.rows;
+  const kPlasma = rawKey(file, 'RPSC Plasma ON', 'RPSC Plasma');
+  const kRpscOn = rawKey(file, 'RPSC On Set', 'RPSC On');
+  const plasma = (r: RawLogRow) => !!kPlasma && isOnText(r.allValues?.[kPlasma]);
+  const rpscOn = (r: RawLogRow) => !!kRpscOn && isOnText(r.allValues?.[kRpscOn]);
+  const isAr = (r: RawLogRow) => (r.oxyArSet ?? 0) > 0 || (r.pyroArSet ?? 0) > 0;
+  const isNf3 = (r: RawLogRow) => (r.oxyNF3Set ?? 0) > 0;
+  const tvCtrl = (r: RawLogRow) => {
+    const m = String(r.tvCtrlMode ?? r.tvCtrlModeSet ?? '').trim();
+    return (r.tvPressureSet ?? 0) > 0 || (m !== '' && !/open|unknown|none/i.test(m) && /[a-z]/i.test(m));
+  };
+  const first = (st: number) => rows.findIndex(r => r.step === st);
+  const last = (st: number) => {
+    for (let i = rows.length - 1; i >= 0; i--) if (rows[i].step === st) return i;
+    return -1;
+  };
+  const rise = (c: (r: RawLogRow) => boolean, a: number, b: number) => {
+    let hit = -1;
+    for (let i = Math.max(1, a); i <= Math.min(b, rows.length - 1); i++) if (c(rows[i]) && !c(rows[i - 1])) hit = i;
+    return hit;
+  };
+  const firstRise = (c: (r: RawLogRow) => boolean, a: number, b: number) => {
+    for (let i = Math.max(1, a); i <= Math.min(b, rows.length - 1); i++) if (c(rows[i]) && !c(rows[i - 1])) return i;
+    return -1;
+  };
+  const lastFall = (c: (r: RawLogRow) => boolean, a: number) => {
+    let hit = -1;
+    for (let i = Math.max(1, a); i < rows.length; i++) if (c(rows[i - 1]) && !c(rows[i])) hit = i;
+    return hit;
+  };
+  const tOf = (i: number, ref: number) => (i >= 0 && ref >= 0 ? Math.round((rows[i].elapsedSec - rows[ref].elapsedSec) * 10) / 10 + 0 : null);
+  const pt = (kind: string, label: string, i: number, ref: number, extra: Partial<ClnTlPoint> = {}): ClnTlPoint => ({
+    kind,
+    label,
+    t: tOf(i, ref),
+    row: i >= 0 ? rows[i].rowIndex : null,
+    ...extra,
+  });
+  const clnSteps = detectCleaningSteps(file);
+  const isFirst = step === clnSteps[0];
+  const isLast = step === clnSteps[clnSteps.length - 1];
+  const s0 = first(step);
+  const s1 = last(step);
+  const steps = Array.from(new Set(rows.map(r => r.step))).sort((a, b) => a - b);
+  const nextStep = steps.find(x => x > step);
+  const n0 = nextStep !== undefined ? first(nextStep) : s1;
+  const nameOf = (st: number | undefined) => (st === undefined ? '' : mode(rows.filter(r => r.step === st).map(r => r.stepName)) ?? '');
+  const ig0 = ignStep !== null ? first(ignStep) : -1;
+
+  // ---- Ignition ----
+  let ign: ClnTlPoint[] | null = null;
+  if (isFirst && ig0 >= 0) {
+    const ar = rise(isAr, 0, s0);
+    const on = kRpscOn ? rise(rpscOn, 0, s1) : -1;
+    const pl = kPlasma ? rise(plasma, 0, s1) : -1;
+    ign = [pt('ar', 'Ar On', ar, ig0), pt('rpscOn', 'RPSC On Set', on, ig0), pt('plasma', 'Plasma On', pl, ig0)];
+    // 순서: Ar → On Set → Plasma
+    if (on >= 0 && ar >= 0 && on < ar && (ign[1].t ?? 0) < (ign[0].t ?? 0) - SAME) ign[1].alarm = 'RPSC On Set이 Ar On보다 먼저';
+    if (pl >= 0 && on >= 0 && pl < on && (ign[2].t ?? 0) < (ign[1].t ?? 0) - SAME) ign[2].alarm = 'Plasma On이 RPSC On Set보다 먼저';
+  }
+
+  // ---- Step 시작 ----
+  const start: ClnTlPoint[] = [];
+  const prevLast = s0 - 1;
+  if (isFirst || prevLast < 0 || !isNf3(rows[prevLast])) {
+    const i = rise(isNf3, Math.max(0, ig0 >= 0 ? ig0 : s0 - 1), s1);
+    start.push(i >= 0 ? pt('nf3', 'NF3 On', i, s0) : { kind: 'nf3', label: 'NF3 On', t: null, row: null, alarm: 'NF3 Flow On 없음 (필수)' });
+  } else {
+    // 앞 CLN Step에서 이어짐: Set 값이 바뀌면 그 시점, 같으면 유지
+    const i = (() => {
+      for (let k = Math.max(1, s0 - 2); k <= Math.min(s1, s0 + 30); k++) if ((rows[k].oxyNF3Set ?? 0) !== (rows[k - 1].oxyNF3Set ?? 0)) return k;
+      return -1;
+    })();
+    start.push(i >= 0 ? pt('nf3', 'NF3 Set 변경', i, s0) : { kind: 'nf3', label: 'NF3', t: null, row: null, keep: true });
+  }
+  if (rpscFwdAvg && rpscFwdAvg > 0) {
+    const i = (() => {
+      for (let k = s0; k <= s1; k++) if (Math.abs((rows[k].rpscForward ?? 0) - rpscFwdAvg) <= rpscFwdAvg * 0.1) return k;
+      return -1;
+    })();
+    start.push(pt('power', 'RPSC Power 도달', i, s0));
+  }
+  const tvI = firstRise(tvCtrl, s0 - 1, s1);
+  const ctrlRows = rows.slice(s0, s1 + 1).filter(tvCtrl).length;
+  const tvKeep = tvI < 0 && ctrlRows >= (s1 - s0 + 1) * 0.5;
+  const tvNone = tvI < 0 && !tvKeep;
+  if (tvI >= 0) {
+    const gasI = [rise(isAr, 0, s0), firstRise(isNf3, Math.max(0, ig0), s1)].filter(x => x >= 0).sort((a, b) => a - b)[0] ?? -1;
+    const p = pt('tv', 'T/V 동작', tvI, s0);
+    if (gasI >= 0 && tvI < gasI && (tOf(tvI, gasI) ?? 0) < -SAME) p.alarm = 'T/V 동작이 Gas Flow On보다 먼저';
+    start.push(p);
+  } else if (tvKeep) start.push({ kind: 'tv', label: 'T/V', t: null, row: null, keep: true });
+  if (kPlasma) {
+    const i = firstRise(r => !plasma(r), s0, s1);
+    if (i >= 0 && isNf3(rows[i])) start.push(pt('plasma', 'Plasma Off', i, s0, { off: true, alarm: 'CLN 중 RPSC Plasma Off (NF3는 계속 흐름)' }));
+  }
+
+  // ---- Step 끝 ----
+  const end: ClnTlPoint[] = [];
+  if (isLast) {
+    const nf = lastFall(isNf3, first(clnSteps[0]));
+    const on = kRpscOn ? lastFall(rpscOn, Math.max(0, ig0)) : -1;
+    const pl = kPlasma ? lastFall(plasma, Math.max(0, ig0)) : -1;
+    const a = pt('nf3', 'NF3 Off', nf, n0, { off: true });
+    const b = pt('rpscOn', 'RPSC On Set Off', on, n0, { off: true });
+    const c = pt('plasma', 'Plasma Off', pl, n0, { off: true });
+    // 허용 없음: 행 순서와 시간 모두 앞서면 이상
+    const before = (i: number, j: number) => i >= 0 && j >= 0 && i < j && rows[i].elapsedSec < rows[j].elapsedSec - SAME;
+    if (before(on, nf)) b.alarm = 'RPSC On Set Off가 NF3 Off보다 먼저';
+    if (before(pl, on)) c.alarm = 'Plasma Off가 RPSC On Set Off보다 먼저';
+    else if (before(pl, nf)) c.alarm = 'Plasma Off가 NF3 Off보다 먼저';
+    if (nf < 0) a.alarm = 'NF3 Off를 찾지 못함';
+    end.push(a);
+    if (kRpscOn) end.push(b);
+    if (kPlasma) end.push(c);
+  } else {
+    end.push({ kind: 'nf3', label: 'NF3', t: null, row: null, keep: true });
+    if (kPlasma && plasma(rows[s1])) end.push({ kind: 'plasma', label: 'Plasma', t: null, row: null, keep: true });
+  }
+
+  return { ign, ignStepName: ignStep !== null ? nameOf(ignStep) : '', start, end, nextStepName: nameOf(nextStep), isLast, tvNone };
 }
 
 /**

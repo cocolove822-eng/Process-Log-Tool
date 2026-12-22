@@ -147,7 +147,7 @@ const niceStep = (span: number) => {
 
 const fmt = (v: number) => (v > 0 ? '+' : '') + v.toFixed(1);
 
-const Marker: React.FC<{ shape: Shape; color: string; hollow?: boolean; alarm?: boolean; size?: number }> = ({
+export const Marker: React.FC<{ shape: Shape; color: string; hollow?: boolean; alarm?: boolean; size?: number }> = ({
   shape,
   color,
   hollow,
@@ -512,17 +512,7 @@ export const HwTimelineView: React.FC<Props> = ({
               className={`cursor-pointer ${rowClassName(idx, isSelected)}`}
             >
               {renderLeftCells(r, idx, isSelected)}
-              {r.isCleaning && (
-                <td
-                  colSpan={lanes.length}
-                  data-hw-cln
-                  className={`px-2 py-1 border ${cellBorderClass} text-[10.5px] text-[#0369A1] font-semibold text-left`}
-                  style={cellStyle ? cellStyle(isSelected, true) : undefined}
-                >
-                  NF3 Cleaning Step — RF 기준 Depo 시점 대신 아래 'Sequence 판정'에서 Ignition · NF3 On · RPSC · T/V · 끝 순서를 확인하세요
-                </td>
-              )}
-              {!r.isCleaning && lanes.map((l, li) => {
+              {lanes.map((l, li) => {
                 const rg = axis(l);
                 const kept: string[] = [];
                 const pts: Pt[] = [];

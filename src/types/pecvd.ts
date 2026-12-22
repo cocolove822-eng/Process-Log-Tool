@@ -563,4 +563,38 @@ export interface CleaningStepInfo {
   rpscLogged: boolean;
   /** Log에 RPSC Plasma ON 신호가 있는지 */
   plasmaLogged: boolean;
+  /** H/W Control 시점 (CLN 타임라인) */
+  tl?: ClnTimeline;
+}
+
+/** CLN 타임라인 점 하나 */
+export interface ClnTlPoint {
+  /** 'ar' | 'nf3' | 'rpscOn' | 'plasma' | 'power' | 'tv' */
+  kind: string;
+  label: string;
+  /** 칸 기준 초 (없으면 null) */
+  t: number | null;
+  /** Log 행 번호 */
+  row: number | null;
+  /** 이전 Step에서 이어져 그대로 (점 없음) */
+  keep?: boolean;
+  /** 꺼짐 동작 (속 빈 점) */
+  off?: boolean;
+  /** 이상 이유 (빨간 테두리) */
+  alarm?: string;
+}
+
+export interface ClnTimeline {
+  /** Ar Ignition 칸 (첫 CLN Step만, 0 = Ignition Step 시작) */
+  ign: ClnTlPoint[] | null;
+  ignStepName: string;
+  /** CLN Step 시작 칸 (0 = 이 Step 시작) */
+  start: ClnTlPoint[];
+  /** CLN Step 끝 칸 (0 = 다음 Step 시작) */
+  end: ClnTlPoint[];
+  nextStepName: string;
+  /** 마지막 CLN Step인가 (끝 순서 판정) */
+  isLast: boolean;
+  /** T/V 설정 없음 (Full Open) */
+  tvNone: boolean;
 }

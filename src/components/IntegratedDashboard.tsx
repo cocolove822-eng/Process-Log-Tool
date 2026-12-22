@@ -38,6 +38,7 @@ import { interpolateCTCL } from '../utils/ctclParser';
 import { DashSections } from './DashGroups';
 import { SpcPanel } from './SpcPanel';
 import { HwTimelineView, HwTimelineLegend } from './HwTimelineView';
+import { ClnTimelineView, ClnTimelineLegend } from './ClnTimelineView';
 import { SequenceCheckPanel } from './SequenceCheckPanel';
 import { CompareBadge, CompareBar, CompareCard, COMPARE_TINTS, resultKey } from './ComparePanel';
 import { useTheme } from '../context/ThemeContext';
@@ -1019,7 +1020,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
   const renderHwLeftCells = (r: AnalysisFileResult, idx: number, isSelected: boolean) => {
     const s = r.hwStart;
     const e = r.hwEndRF;
-    const bbBadge = hwBoundaryBadge(s, e);
+    const bbBadge = r.isCleaning ? null : hwBoundaryBadge(s, e);
     const isMulti = r.totalDepoStepsInFile && r.totalDepoStepsInFile > 1;
     return (
       <>
@@ -2497,7 +2498,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                 ))}
               </div>
               <button
-                onClick={() => handleCopy('hw-timing-table', hwTimingHeaders, visRows(hwTimingRows))}
+                onClick={() => handleCopy('hw-timing-table', hwTimingHeaders, visRows(hwTimingRows).filter((_, k) => !visRows(results)[k]?.isCleaning))}
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold ${theme.btnSecondary} rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer`}
               >
                 {copiedTable === 'hw-timing-table' ? (
@@ -2527,7 +2528,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   results={results}
                   getAlias={getAlias}
                   selectedRunIdx={selectedRunIdx}
-                  hideRow={hideRow}
+                  hideRow={i => hideRow(i) || !!results[i]?.isCleaning}
                   onRowClick={handleRowClick}
                   rowClassName={hwRowClass}
                   rowStyle={rowTint}
@@ -2665,7 +2666,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     const e = r.hwEndRF;
                     const isMulti = r.totalDepoStepsInFile && r.totalDepoStepsInFile > 1;
                     const isSelected = selectedRunIdx === idx;
-                    if (hideRow(idx)) return null;
+                    if (hideRow(idx) || r.isCleaning) return null;
                     const orderViol = hwOrderViolations(r);
 
                     const renderCleanTd = (
@@ -2775,6 +2776,33 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+          {/* NF3 Cleaning 구간 (CLN Step은 RF 기준 Depo 시점 대신 여기서) */}
+          {hasCln && (
+            <div data-cln-hw className="border-t-2 border-[#7DD3FC]">
+              <div className="px-3 py-1.5 border-b border-slate-200 bg-[#F0F9FF] flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="text-[12px] font-bold text-[#0369A1] whitespace-nowrap">NF3 Cleaning 구간 H/W Control 시점</span>
+                <ClnTimelineLegend />
+              </div>
+              <div className="w-full overflow-x-auto scrollbar-thin max-h-[360px]">
+                <ClnTimelineView
+                  results={results}
+                  selectedRunIdx={selectedRunIdx}
+                  hideRow={hideRow}
+                  onRowClick={handleRowClick}
+                  rowClassName={hwRowClass}
+                  rowStyle={rowTint}
+                  renderLeftCells={renderHwLeftCells}
+                  noColStyle={TABLE_COL_NO_STYLE}
+                  rcpColStyle={TABLE_COL_RCP_STYLE}
+                  thFixedClass={TINT_FIXED_TH1}
+                  thNoClass={TABLE_TH_NO_CLASS}
+                  thRcpClass={TABLE_TH_RCP_CLASS}
+                  cellBorderClass={theme.tableCellBorder}
+                  cellStyle={(sel, last, base) => getSelectedTdStyle(sel, false, last, base)}
+                />
+              </div>
             </div>
           )}
         </section>
