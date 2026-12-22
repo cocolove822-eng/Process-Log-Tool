@@ -632,20 +632,13 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
       smooth: e.smooth.map(([t, v]) => [X(t), v] as [number, number]),
       diff: e.diff.map(([t, v]) => [X(t), v] as [number, number]),
       epdX: e.epd !== null ? X(e.epd) : null,
-      equipX: e.equipEpd !== null ? X(e.equipEpd) : null,
+      oeX: e.oeTarget !== null ? X(e.oeTarget) : null,
       startX: X(0),
       endX: X(e.stepDur),
       baseX: X(e.params.base),
       epd: e.epd,
-      equipEpd: e.equipEpd,
-      dur: e.stepDur,
-      overClean: e.overClean,
-      overCleanPct: e.overCleanPct,
-      atBase: e.atBase,
-      noSignal: e.noSignal,
-      oeX: e.oeTarget !== null ? X(e.oeTarget) : null,
       oeTarget: e.oeTarget,
-      oeMargin: e.oeMargin,
+      noSignal: e.noSignal,
       params: e.params,
     };
   }, [multiIsCln, epdOn, multiFile, epdParams, results, timeAlignment]);
@@ -1063,7 +1056,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
                     </label>
                   ))}
                 </div>
-                <div className="text-[9.5px] leading-snug text-[#64748B]">EPD = Base 이후 기울기가 음수(−)에서 0 이상으로 바뀌는 시점</div>
+                <div className="text-[9.5px] leading-snug text-[#64748B]">EPD = Base 이후 기울기가 처음 0이 되는 시점 · Over Etch 시 = EPD × (1 + %)</div>
                 {JSON.stringify(epdP) !== JSON.stringify(EPD_DEFAULT) && (
                   <button type="button" onClick={() => setEpdParams(EPD_DEFAULT)} className="text-[10px] font-semibold text-[#64748B] hover:text-[#047857] cursor-pointer">
                     기본 조건으로 (100 · 10 · 30 · 3 · OE 0%)

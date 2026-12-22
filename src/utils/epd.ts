@@ -1,5 +1,5 @@
 import { ParsedLogFile } from '../types/pecvd';
-import { detectCleaningSteps, rawKey } from './cleaning';
+import { detectCleaningSteps } from './cleaning';
 
 /**
  * NF3 Cleaning End Point Detection (A4 EPD 분석 엑셀 '방법1(미분)'과 같은 계산)
@@ -7,10 +7,9 @@ import { detectCleaningSteps, rawKey } from './cleaning';
  *  - t   = CLN Step 첫 행부터의 시간(초)
  *  - Smooth: E = t + S 에서 [E − S, E] 구간 T/V Pressure 평균 (엑셀 AVERAGEIFS)
  *  - 미분  : G = E + R 에서 (Smooth(G) − Smooth(G − R)) ÷ R, 소수 ROUND자리 반올림 (엑셀 VLOOKUP 근사)
- *  - EPD Time = G > Base EPD Time 이면서 미분이 음수(−)에서 0 이상(+)으로 바뀌는 시점의 G (음수였던 마지막 행)
- *      엑셀: INDEX(J, MATCH(1, (K<0)*(K다음행>=0)*(J>Base), 0))
- *  - Over Clean = CLN Step 시간 − EPD Time
- *  - Over Etch(%) 목표 종료 = EPD Time × (1 + Over Etch ÷ 100)
+ *  - EPD Time = G > Base EPD Time 이면서 미분이 처음 0이 되는 G
+ *      엑셀: INDEX(G, MATCH(1, (H=0)*(G>Base), 0))
+ *  - Over Etch(%) 적용 시간 = EPD Time × (1 + Over Etch ÷ 100)
  */
 export interface EpdParams {
   base: number;
@@ -37,25 +36,15 @@ export interface EpdResult {
   diff: [number, number][];
   /** EPD Time (Step 기준 초) · 못 찾으면 null */
   epd: number | null;
-  overClean: number | null;
-  overCleanPct: number | null;
-  /** 장비가 Log에 남긴 Pressure EPD 미분이 Base 뒤 처음 0이 된 시각 (Step 기준, 없으면 null) */
-  equipEpd: number | null;
   /** CLN Step 동안 Pressure가 거의 변하지 않음 (1 mTorr 미만) → EPD 판단 불가 */
   noSignal: boolean;
-  /** Over Etch 목표 종료 시간 (Step 기준 초, Over Etch 0이면 null) */
+  /** EPD + Over Etch 시간 (Step 기준 초, Over Etch 0이면 null) */
   oeTarget: number | null;
-  /** 실제 CLN 시간 − 목표 (+면 목표보다 더 진행, −면 목표 전에 끝남) */
-  oeMargin: number | null;
   /** Base 직후 바로 0 → Base 전에 이미 평탄 (Base 조정 검토) */
   atBase: boolean;
   params: EpdParams;
 }
 
-const num = (v: unknown) => {
-  const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/,/g, ''));
-  return Number.isFinite(n) ? n : null;
-};
 
 /** NF3가 가장 오래 흐르는 CLN Step */
 export function mainClnStep(file: ParsedLogFile): number | null {
@@ -126,34 +115,18 @@ export function computeEpd(file: ParsedLogFile, p: EpdParams = EPD_DEFAULT): Epd
     if (g > stepDur + 1e-9) break;
     diff.push([g, d]);
   }
-  // 음수 → 0 이상으로 바뀌는 첫 시점 (Base 이후)
-  for (let i = 0; i + 1 < diff.length; i++) {
-    if (diff[i][0] > p.base && diff[i][1] < 0 && diff[i + 1][1] >= 0) {
-      epd = diff[i][0];
+  // Base 이후 기울기가 처음 0이 되는 시점
+  for (const [g, d] of diff) {
+    if (g > p.base && d === 0) {
+      epd = g;
       break;
     }
   }
   const noSignal = Math.max(...P) - Math.min(...P) < 1;
   if (noSignal) epd = null;
 
-  // 장비 기록 EPD (Pressure EPD Differential · End Time)
-  let equipEpd: number | null = null;
-  const kD = rawKey(file, 'Pressure EPD Differential');
-  const kEnd = rawKey(file, 'Pressure EPD Differential End Time');
-  if (kD && kEnd) {
-    for (const r of rows) {
-      const end = num(r.allValues?.[kEnd]);
-      const d = num(r.allValues?.[kD]);
-      if (end !== null && end > p.base && d !== null && d === 0) {
-        equipEpd = end;
-        break;
-      }
-    }
-  }
-
   const oe = Math.max(0, p.overEtch ?? 0);
   const oeTarget = epd !== null && oe > 0 ? Math.round(epd * (1 + oe / 100) * 10) / 10 : null;
-  const overClean = epd !== null ? Math.round((stepDur - epd) * 10) / 10 : null;
   return {
     step,
     stepName: rows[0].stepName,
@@ -162,12 +135,8 @@ export function computeEpd(file: ParsedLogFile, p: EpdParams = EPD_DEFAULT): Epd
     smooth: E.map((e, i) => [Math.round(e * 1000) / 1000, sm[i]] as [number, number]).filter(([e]) => e <= stepDur + 1e-9),
     diff,
     epd,
-    overClean,
-    overCleanPct: overClean !== null && stepDur > 0 ? Math.round((overClean / stepDur) * 1000) / 10 : null,
-    equipEpd,
     noSignal,
     oeTarget,
-    oeMargin: oeTarget !== null ? Math.round((stepDur - oeTarget) * 10) / 10 : null,
     atBase: epd !== null && epd - p.base < 1,
     params: { ...p, overEtch: oe },
   };

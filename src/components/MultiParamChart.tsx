@@ -34,23 +34,17 @@ export interface EpdOverlay {
   stepName: string;
   smooth: [number, number][];
   diff: [number, number][];
+  /** EPD · EPD + Over Etch (그래프 x) */
   epdX: number | null;
-  equipX: number | null;
+  oeX: number | null;
   startX: number;
   endX: number;
   baseX: number;
+  /** Step 기준 초 */
   epd: number | null;
-  equipEpd: number | null;
-  dur: number;
-  overClean: number | null;
-  overCleanPct: number | null;
-  atBase?: boolean;
+  oeTarget: number | null;
   noSignal?: boolean;
-  /** Over Etch 목표 종료 (그래프 x) · Step 기준 초 · 실제 − 목표 */
-  oeX?: number | null;
-  oeTarget?: number | null;
-  oeMargin?: number | null;
-  params: { base: number; smooth: number; range: number; round: number; overEtch?: number };
+  params: { base: number; smooth: number; range: number; round: number; overEtch: number };
 }
 
 interface Props {
@@ -125,7 +119,7 @@ const DH = 120; // EPD 기울기 패널 높이
 const D_PAD_T = 12;
 const D_PAD_B = 14;
 const C_EPD = '#059669';
-const C_EQUIP = '#64748B';
+const C_OE = '#EA580C';
 const C_DIFF = '#7C3AED';
 const C_SMOOTH = '#0F172A';
 
@@ -279,15 +273,6 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     g.strokeStyle = '#94A3B8';
     g.strokeRect(PAD_L + 0.5, PAD_T + 0.5, plotW - 1, plotH - 1);
 
-    // EPD: Over Clean 구간 (EPD ~ CLN 끝) 옅은 빨강
-    if (epd && epd.epdX !== null) {
-      const a = Math.max(PAD_L, xOf(epd.epdX));
-      const b = Math.min(PAD_L + plotW, xOf(epd.endX));
-      if (b > a) {
-        g.fillStyle = 'rgba(225, 29, 72, 0.07)';
-        g.fillRect(a, PAD_T, b - a, plotH);
-      }
-    }
     // 선
     g.save();
     g.beginPath();
@@ -387,22 +372,14 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
         g.restore();
         return x;
       };
-      if (epd.equipX !== null) {
-        const x = vline(epd.equipX, C_EQUIP, [4, 3], 1.2);
-        if (x !== null) badge(x, PAD_T + 3, `장비 EPD ${epd.equipEpd?.toFixed(1)}s`, '#334155', 'rgba(241,245,249,0.96)', epd.epdX !== null && epd.equipX <= epd.epdX ? 'l' : 'r');
-      }
-      if (epd.oeX !== null && epd.oeX !== undefined) {
-        const x = vline(epd.oeX, '#EA580C', [6, 3], 1.6);
-        if (x !== null) badge(x, PAD_T + 37, `Over Etch ${epd.params.overEtch}% 목표 ${epd.oeTarget?.toFixed(1)}s`, '#C2410C', 'rgba(255,247,237,0.97)', 'r');
-      }
+      // EPD (초록 실선) · EPD + Over Etch (주황 점선) — 이름표는 서로 반대쪽으로
       if (epd.epdX !== null) {
         const x = vline(epd.epdX, C_EPD, [], 2);
-        if (x !== null) badge(x, PAD_T + 3, `EPD ${epd.epd?.toFixed(1)}s`, '#047857', 'rgba(236,253,245,0.97)', epd.equipX !== null && epd.equipX > epd.epdX ? 'l' : 'r');
-        const xe = xOf(epd.endX);
-        if (epd.overClean !== null && xe > PAD_L && xOf(epd.epdX) < PAD_L + plotW) {
-          const mid = (Math.max(PAD_L, xOf(epd.epdX)) + Math.min(PAD_L + plotW, xe)) / 2;
-          badge(mid, PAD_T + plotH - 18, `Over Clean ${epd.overClean.toFixed(1)}s (${epd.overCleanPct?.toFixed(0)}%)`, '#BE123C', 'rgba(255,241,242,0.96)');
-        }
+        if (x !== null) badge(x, PAD_T + 4, `EPD : ${epd.epd?.toFixed(1)} sec`, '#047857', 'rgba(236,253,245,0.97)', epd.oeX !== null ? 'l' : 'r');
+      }
+      if (epd.oeX !== null) {
+        const x = vline(epd.oeX, C_OE, [6, 3], 1.8);
+        if (x !== null) badge(x, PAD_T + 4, `Over Etch ${epd.params.overEtch}% : ${epd.oeTarget?.toFixed(1)} sec`, '#C2410C', 'rgba(255,247,237,0.97)', 'r');
       }
     }
     // 구간 길이 이름표 (띠 위쪽, B 그래프와 같은 모양)
@@ -460,15 +437,6 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     g.font = '10px Inter, "Inter Embedded", sans-serif';
     const ph = DH - D_PAD_T - D_PAD_B;
     const y = (v: number) => D_PAD_T + ph - ((v - diffAx.lo) / (diffAx.hi - diffAx.lo)) * ph;
-    // Over Clean 구간
-    if (epd.epdX !== null) {
-      const a = Math.max(PAD_L, xOf(epd.epdX));
-      const b = Math.min(PAD_L + plotW, xOf(epd.endX));
-      if (b > a) {
-        g.fillStyle = 'rgba(225, 29, 72, 0.07)';
-        g.fillRect(a, D_PAD_T, b - a, ph);
-      }
-    }
     // Base 이전 (EPD 찾지 않는 구간) 옅은 회색
     {
       const a = Math.max(PAD_L, xOf(epd.startX));
@@ -522,9 +490,8 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
       g.setLineDash([]);
     };
     vl(epd.baseX, '#94A3B8', [2, 3], 1);
-    if (epd.equipX !== null) vl(epd.equipX, C_EQUIP, [4, 3], 1.2);
     if (epd.epdX !== null) vl(epd.epdX, C_EPD, [], 2);
-    if (epd.oeX !== null && epd.oeX !== undefined) vl(epd.oeX, '#EA580C', [6, 3], 1.4);
+    if (epd.oeX !== null) vl(epd.oeX, C_OE, [6, 3], 1.6);
     if (hoverT !== null && hoverT >= x0 && hoverT <= x1) vl(hoverT, '#334155', [4, 3], 1);
     g.restore();
     // 글자
@@ -532,12 +499,37 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     g.textBaseline = 'top';
     g.font = 'bold 10px Inter, "Inter Embedded", sans-serif';
     g.fillStyle = C_DIFF;
-    g.fillText(`Pressure 기울기 (mTorr/s · ${epd.params.range}초 미분)`, PAD_L + 6, D_PAD_T + 3);
+    const title = `Pressure 기울기 (mTorr/s · ${epd.params.range}초 미분)`;
+    g.fillText(title, PAD_L + 6, D_PAD_T + 3);
+    const titleEnd = PAD_L + 6 + g.measureText(title).width;
     const xb = xOf(epd.baseX);
-    if (xb > PAD_L && xb < PAD_L + plotW - 60) {
+    g.font = '10px Inter, "Inter Embedded", sans-serif';
+    // Base 글자: 위쪽 (EPD 글자는 아래쪽이라 겹치지 않음), 제목과 겹치면 생략
+    if (xb > titleEnd + 6 && xb < PAD_L + plotW - 60) {
       g.fillStyle = '#64748B';
-      g.font = '10px Inter, "Inter Embedded", sans-serif';
-      g.fillText(`Base ${epd.params.base}s`, xb + 3, D_PAD_T + ph - 13);
+      g.fillText(`Base ${epd.params.base}s`, xb + 4, D_PAD_T + 3);
+    }
+    // EPD · Over Etch 글자 (선 옆, 패널 아래쪽)
+    g.font = 'bold 10px Inter, "Inter Embedded", sans-serif';
+    g.textBaseline = 'bottom';
+    const tag = (t: number, text: string, color: string, side: 'l' | 'r') => {
+      const x = xOf(t);
+      if (x < PAD_L || x > PAD_L + plotW) return;
+      const w = g.measureText(text).width;
+      const tx = side === 'l' ? Math.max(PAD_L + 2, x - 5 - w) : Math.min(PAD_L + plotW - w - 2, x + 5);
+      g.fillStyle = 'rgba(255,255,255,0.9)';
+      g.fillRect(tx - 2, D_PAD_T + ph - 15, w + 4, 13);
+      g.fillStyle = color;
+      g.textAlign = 'left';
+      g.fillText(text, tx, D_PAD_T + ph - 3);
+    };
+    if (epd.epdX !== null) tag(epd.epdX, `${epd.epd?.toFixed(1)}s`, '#047857', epd.oeX !== null ? 'l' : 'r');
+    if (epd.oeX !== null) tag(epd.oeX, `${epd.oeTarget?.toFixed(1)}s`, '#C2410C', 'r');
+    if (epd.epdX === null) {
+      g.textAlign = 'right';
+      g.textBaseline = 'top';
+      g.fillStyle = '#DC2626';
+      g.fillText(epd.noSignal ? 'EPD : Pressure 변화 없음' : 'EPD : 찾지 못함', PAD_L + plotW - 6, D_PAD_T + 3);
     }
   }, [epd, diffAx, width, x0, x1, hoverT]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -703,43 +695,6 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
         </span>
       </div>
       {!collapsed && (<>
-      {epd && (
-        <div data-epd-info className="mx-2 mt-2 px-2.5 py-1.5 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#064E3B]">
-          <b className="text-[#047857]">NF3 Cleaning EPD · {epd.stepName}</b>
-          <span>
-            EPD Time <b className="tabular-nums text-[13px]">{epd.epd !== null ? `${epd.epd.toFixed(1)}s` : epd.noSignal ? 'Pressure 변화 없음' : '못 찾음'}</b>
-          </span>
-          <span>
-            {epd.stepName} 진행 <b className="tabular-nums">{epd.dur.toFixed(1)}s</b>
-          </span>
-          {epd.overClean !== null && (
-            <span className="text-[#BE123C]">
-              Over Clean <b className="tabular-nums">{epd.overClean.toFixed(1)}s ({epd.overCleanPct?.toFixed(1)}%)</b>
-            </span>
-          )}
-          {epd.oeTarget !== null && epd.oeTarget !== undefined && (
-            <span data-epd-oe className="text-[#C2410C]">
-              Over Etch {epd.params.overEtch}% 목표 <b className="tabular-nums">{epd.oeTarget.toFixed(1)}s</b>
-              {epd.oeMargin !== null && epd.oeMargin !== undefined && (
-                <span className="ml-1 tabular-nums">
-                  ({epd.oeMargin >= 0 ? `실제가 ${epd.oeMargin.toFixed(1)}s 더 진행` : `목표보다 ${Math.abs(epd.oeMargin).toFixed(1)}s 일찍 끝남`})
-                </span>
-              )}
-            </span>
-          )}
-          {epd.atBase && (
-            <span className="px-1.5 py-0.5 rounded bg-[#FEF3C7] border border-[#FCD34D] text-[#92400E] text-[10.5px] font-semibold" title="Base EPD Time 이전에 이미 기울기가 0 → Base 값을 줄여 보세요">
-              Base 전에 이미 평탄 (Base 조정 검토)
-            </span>
-          )}
-          <span className="text-[#334155]">
-            장비 EPD <b className="tabular-nums">{epd.equipEpd !== null ? `${epd.equipEpd.toFixed(1)}s` : '기록 없음'}</b>
-          </span>
-          <span className="ml-auto text-[10px] text-[#475569]">
-            조건: Base {epd.params.base}s · Smooth {epd.params.smooth}s · 미분 {epd.params.range}s · ROUND {epd.params.round}{epd.params.overEtch ? ` · Over Etch ${epd.params.overEtch}%` : ''} (시간 = {epd.stepName} 시작 기준)
-          </span>
-        </div>
-      )}
       <div className="p-2 flex gap-2">
         <div className="flex-1 min-w-0">
           {/* Step 타임라인 띠 */}
@@ -802,6 +757,26 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
               return st ? <span className="ml-1 font-semibold text-[#64748B]">· Step {st.step}</span> : null;
             })()}
           </div>
+          {epd && (
+            <div data-epd-legend className="px-2 py-1.5 border-b border-slate-200 bg-[#F8FAFC] space-y-1 text-[11px]">
+              <div className="flex items-center justify-between gap-1">
+                <span className="flex items-center gap-1.5 font-semibold text-[#047857]">
+                  <span className="w-3 h-[2px] bg-[#059669]" />
+                  EPD Time
+                </span>
+                <b className="tabular-nums text-[#047857]">{epd.epd !== null ? `${epd.epd.toFixed(1)} sec` : '찾지 못함'}</b>
+              </div>
+              {epd.params.overEtch > 0 && (
+                <div className="flex items-center justify-between gap-1">
+                  <span className="flex items-center gap-1.5 font-semibold text-[#C2410C]">
+                    <span className="w-3 border-t-2 border-dashed border-[#EA580C]" />
+                    Over Etch {epd.params.overEtch}% 시
+                  </span>
+                  <b className="tabular-nums text-[#C2410C]">{epd.oeTarget !== null ? `${epd.oeTarget.toFixed(1)} sec` : '–'}</b>
+                </div>
+              )}
+            </div>
+          )}
           {epd && hoverT !== null && (() => {
             const si = nearestIdx(epd.smooth, hoverT);
             const di = nearestIdx(epd.diff, hoverT);

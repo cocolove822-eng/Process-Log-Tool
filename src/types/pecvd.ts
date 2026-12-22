@@ -554,11 +554,9 @@ export interface CleaningStepInfo {
   rpscFwdMax: number | null;
   /** NF3 Cleaning EPD (그래프 분석과 같은 조건으로 화면에서 채움, NF3가 가장 긴 CLN Step 기준) */
   epdTime?: number | null;
-  overClean?: number | null;
-  overCleanPct?: number | null;
-  equipEpd?: number | null;
+  /** EPD + Over Etch 시간 */
+  epdOeTime?: number | null;
   epdStepName?: string;
-  epdAtBase?: boolean;
   /** NF3가 흐르는 동안 RPSC Plasma ON이 켜져 있던 비율 (%) */
   plasmaOnPct: number | null;
   /** Ar Ignition Step (CLN 직전, Ar + RPSC 켜짐) */
