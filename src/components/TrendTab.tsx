@@ -311,7 +311,7 @@ const EpdNumInput: React.FC<{ value: number; onCommit: (v: number) => void; unit
         if (Number.isFinite(v) && v >= 0) onCommit(v);
       }}
       onBlur={() => setDraft(String(value))}
-      className={`w-full min-w-0 h-[22px] ${unitPad ? 'px-4' : 'px-1.5'} border border-slate-300 rounded-md bg-white text-[11px] font-semibold tabular-nums text-center text-[#0F172A] focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]`}
+      className={`flex-1 w-full min-w-0 h-full ${unitPad ? 'pl-0.5 pr-0' : 'px-0.5'} border-0 bg-transparent text-[11px] font-semibold tabular-nums text-center text-[#0F172A] focus:outline-none`}
     />
   );
 };
@@ -1059,11 +1059,12 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
                     ['round', 'ROUND', '', '기울기 반올림 소수 자리', 'col-span-2'],
                     ['overEtch', 'Over Etch', '%', 'Over Etch 시 = EPD × (1 + Over Etch ÷ 100) · 0이면 안 씀', 'col-span-2'],
                   ] as const).map(([k, label, unit, tip, span]) => (
-                    <label key={k} className={`${span} block min-w-0 px-1 pt-1 pb-1 rounded-lg border border-[#B5E6C8] bg-[#DFE7E1]`} title={tip}>
+                    <label key={k} className={`${span} block min-w-0 px-0.5 pt-1 pb-0.5 rounded-lg border border-[#B5E6C8] bg-[#DFE7E1]`} title={tip}>
                       <span className="block px-0.5 text-[9.5px] font-semibold text-[#475569] whitespace-nowrap">{label}</span>
-                      <span className="mt-0.5 relative block">
+                      {/* 값과 단위를 나란히 (겹치지 않게): 단위는 입력칸 밖 오른쪽에 따로 */}
+                      <span className="mt-0.5 flex items-center h-[22px] border border-slate-300 rounded-md bg-white overflow-hidden focus-within:border-[#059669] focus-within:ring-1 focus-within:ring-[#059669]">
                         <EpdNumInput value={epdP[k]} unitPad={!!unit} onCommit={v => setEpdParams(prev => ({ ...epdParamsOf(prev), [k]: k === 'round' ? Math.round(v) : v }))} />
-                        {unit && <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] font-semibold text-[#94A3B8]">{unit}</span>}
+                        {unit && <span className="pointer-events-none shrink-0 pr-1 text-[9px] font-semibold text-[#94A3B8]">{unit}</span>}
                       </span>
                     </label>
                   ))}
@@ -1071,7 +1072,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
                 <div className="text-[9.5px] leading-snug text-[#64748B]">EPD = Base 이후 기울기가 처음 0이 되는 시점 · Over Etch 시 = EPD × (1 + %)</div>
                 {JSON.stringify(epdP) !== JSON.stringify(EPD_DEFAULT) && (
                   <button type="button" onClick={() => setEpdParams(EPD_DEFAULT)} className="text-[10px] font-semibold text-[#64748B] hover:text-[#047857] cursor-pointer">
-                    기본 조건으로 (100 · 10 · 30 · 3 · OE 0%)
+                    기본 조건으로 (100·10·30·3·0%)
                   </button>
                 )}
               </div>
