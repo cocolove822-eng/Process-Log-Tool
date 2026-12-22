@@ -34,6 +34,8 @@ export interface EpdOverlay {
   stepName: string;
   smooth: [number, number][];
   diff: [number, number][];
+  /** 앞 구간 참고선 (점선) */
+  lead?: [number, number][];
   /** EPD · EPD + Over Etch (그래프 x) */
   epdX: number | null;
   oeX: number | null;
@@ -471,6 +473,33 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     g.beginPath();
     g.rect(PAD_L, D_PAD_T, plotW, ph);
     g.clip();
+    // 앞 구간 참고선 (옅은 점선, 축을 넘으면 위·아래 테두리에 붙여 그림)
+    if (epd.lead && epd.lead.length > 1) {
+      const yc = (v: number) => Math.max(D_PAD_T + 1, Math.min(D_PAD_T + ph - 1, y(v)));
+      g.strokeStyle = 'rgba(124, 58, 237, 0.55)';
+      g.lineWidth = 1.4;
+      g.setLineDash([4, 3]);
+      g.beginPath();
+      let st = false;
+      epd.lead.forEach(([t, v]) => {
+        if (t < x0 - 2 || t > x1 + 2) return;
+        if (!st) {
+          g.moveTo(xOf(t), yc(v));
+          st = true;
+        } else g.lineTo(xOf(t), yc(v));
+      });
+      g.stroke();
+      g.setLineDash([]);
+      // 위로 넘친 구간이 있으면 작은 표시
+      const over = epd.lead.find(([t, v]) => t >= x0 && t <= x1 && v > diffAx.hi);
+      if (over) {
+        g.font = '9px Inter, "Inter Embedded", sans-serif';
+        g.fillStyle = 'rgba(109, 40, 217, 0.85)';
+        g.textAlign = 'left';
+        g.textBaseline = 'top';
+        g.fillText(`▲ ${fmtTick(diffAx.hi, diffAx.step)} 넘음 (참고선)`, Math.max(PAD_L + 4, xOf(over[0]) + 2), D_PAD_T + 4);
+      }
+    }
     g.strokeStyle = C_DIFF;
     g.lineWidth = 1.5;
     g.beginPath();
@@ -561,8 +590,14 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
       if (b > full[1]) [a, b] = [full[1] - (b - a), full[1]];
       setView([a, b]);
     };
+    // 아래 P-EPD 기울기 그래프에서도 같은 확대·축소 (두 그래프는 같은 시간축)
+    const dv = diffRef.current;
     cv.addEventListener('wheel', onWheel, { passive: false });
-    return () => cv.removeEventListener('wheel', onWheel);
+    dv?.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      cv.removeEventListener('wheel', onWheel);
+      dv?.removeEventListener('wheel', onWheel);
+    };
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onDown = (e: React.MouseEvent) => {
@@ -767,6 +802,7 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
                   setHoverT(px >= PAD_L && px <= PAD_L + plotW ? tOf(px) : null);
                 }}
                 onMouseLeave={() => setHoverT(null)}
+                onDoubleClick={() => setView(null)}
               />
               </div>
             )}

@@ -635,6 +635,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
       stepName: e.stepName,
       smooth: e.smooth.map(([t, v]) => [X(t), v] as [number, number]),
       diff: e.diff.map(([t, v]) => [X(t), v] as [number, number]),
+      lead: e.lead.map(([t, v]) => [X(t), v] as [number, number]),
       epdX: e.epd !== null ? X(e.epd) : null,
       oeX: e.oeTarget !== null ? X(e.oeTarget) : null,
       startX: X(0),

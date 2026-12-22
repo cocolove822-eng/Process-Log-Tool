@@ -27,6 +27,43 @@ const Formula: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </div>
 );
 
+
+/** P-EPD 그림: 위 = Pressure, 아래 = 기울기 (쉽게 보는 예시) */
+const EpdFigure: React.FC = () => (
+  <svg viewBox="0 0 220 190" className="w-full h-auto rounded-md border border-[#A7DDBE] bg-white" role="img" aria-label="P-EPD 계산 그림">
+    {/* 위: Pressure */}
+    <text x="6" y="12" fontSize="8.5" fontWeight="700" fill="#1D4ED8">① Pressure (10초 평균으로 매끈하게)</text>
+    <rect x="18" y="18" width="196" height="62" fill="#F1F5F9" />
+    <path d="M18 76 C 40 40, 60 34, 90 30 S 130 27, 214 27" fill="none" stroke="#2563EB" strokeWidth="2" />
+    <text x="30" y="72" fontSize="7.5" fill="#475569">계속 올라감 = 아직 막이 깎이는 중</text>
+    <text x="128" y="40" fontSize="7.5" fill="#475569">평평 = 다 깎임</text>
+    {/* 30초 창 */}
+    <line x1="52" y1="44" x2="52" y2="80" stroke="#7C3AED" strokeDasharray="2 2" />
+    <line x1="82" y1="31" x2="82" y2="80" stroke="#7C3AED" strokeDasharray="2 2" />
+    <path d="M52 84 L82 84" stroke="#7C3AED" strokeWidth="1.2" markerStart="url(#ea)" markerEnd="url(#ea)" />
+    <text x="56" y="92" fontSize="7" fill="#6D28D9">30초 사이</text>
+    {/* 아래: 기울기 */}
+    <text x="6" y="108" fontSize="8.5" fontWeight="700" fill="#6D28D9">② 기울기 = 30초 동안 오른 양 ÷ 30</text>
+    <rect x="18" y="114" width="196" height="56" fill="#E3EEE7" />
+    <rect x="18" y="114" width="72" height="56" fill="rgba(100,116,139,0.18)" />
+    <text x="22" y="124" fontSize="7" fill="#475569">Base 100초 전 (안 봄)</text>
+    <line x1="18" y1="156" x2="214" y2="156" stroke="#64748B" />
+    <text x="8" y="158" fontSize="7" fill="#475569">0</text>
+    <path d="M18 118 L 46 118" fill="none" stroke="rgba(124,58,237,0.55)" strokeWidth="1.4" strokeDasharray="4 3" />
+    <path d="M46 118 C 70 120, 80 150, 100 154 S 130 156, 150 156 L 214 156" fill="none" stroke="#7C3AED" strokeWidth="1.6" />
+    <line x1="138" y1="114" x2="138" y2="170" stroke="#059669" strokeWidth="2" />
+    <line x1="160" y1="114" x2="160" y2="170" stroke="#EA580C" strokeWidth="1.5" strokeDasharray="4 2" />
+    <text x="104" y="182" fontSize="8" fontWeight="700" fill="#059669">③ EPD</text>
+    <text x="150" y="182" fontSize="8" fontWeight="700" fill="#EA580C">④ +Over Etch</text>
+    <text x="22" y="140" fontSize="6.5" fill="#6D28D9">점선 = 처음 40초 참고선</text>
+    <defs>
+      <marker id="ea" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+        <path d="M0 0 L6 3 L0 6 z" fill="#7C3AED" />
+      </marker>
+    </defs>
+  </svg>
+);
+
 const SECTIONS: GuideSection[] = [
   {
     id: 'criteria',
@@ -107,6 +144,42 @@ const SECTIONS: GuideSection[] = [
         </Item>
         <Item title="데이터 복사">각 표 오른쪽 위 ‘데이터 복사’를 누르면 엑셀에 바로 붙여 넣을 수 있게 복사됩니다.</Item>
         <Item title="전체 Excel 다운로드">화면 오른쪽 위 버튼으로 모든 표를 시트별로 나눈 엑셀 파일을 받습니다.</Item>
+      </>
+    ),
+  },
+  {
+    id: 'pepd',
+    dot: 'bg-[#059669]',
+    title: 'P-EPD · 미분 분석',
+    summary: 'Pressure가 더 이상 안 오르는 첫 순간 = Cleaning 끝',
+    body: (
+      <>
+        <Item title="한 줄 원리">
+          NF3 Cleaning 중에는 막이 깎이면서 Pressure가 <b>계속 올라갑니다</b>. 막이 다 없어지면 Pressure가{' '}
+          <b>평평</b>해집니다. 이 <b className="text-[#059669]">평평해지는 첫 순간</b>이 EPD입니다.
+        </Item>
+        <EpdFigure />
+        <Item title="① Smooth (기본 10초)">
+          Pressure를 10초씩 평균 내서 잔떨림을 없앱니다.
+        </Item>
+        <Item title="② 기울기 = 미분 (기본 30초)">
+          평균 Pressure가 30초 동안 얼마나 올랐는지를 30으로 나눕니다. 소수 3자리(ROUND)로 반올림합니다.
+          <Formula>기울기 = (지금 평균 − 30초 전 평균) ÷ 30</Formula>
+          처음 40초(10 + 30)는 데이터가 모자라서, 모인 데이터만으로 계산한 <b>옅은 점선</b>으로 그립니다. 점선은
+          참고용이고 EPD 판정에는 쓰지 않습니다.
+        </Item>
+        <Item title="③ EPD Time">
+          CLN Step 시작 후 <b>Base 100초</b>가 지난 다음, 기울기가 <b>처음 0.000</b>이 되는 시점입니다. Base 전에는
+          급상승 구간이라 보지 않습니다.
+        </Item>
+        <Item title="④ Over Etch">
+          EPD 뒤에 조금 더 Cleaning할 시간입니다.
+          <Formula>Over Etch 시 = EPD × (1 + Over Etch % ÷ 100)</Formula>
+        </Item>
+        <Item title="어디서 보나">
+          그래프 분석 → A Run 상세 분석의 아래 초록 카드(P-EPD 산출 그래프), B Run 간 비교의 P-EPD 비교 표,
+          공정 종합 분석 표의 P-EPD 열. 조건은 그래프 분석 매니저 → P-EPD 산출 설정에서 바꿉니다.
+        </Item>
       </>
     ),
   },

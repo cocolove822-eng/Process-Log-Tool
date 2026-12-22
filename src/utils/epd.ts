@@ -34,6 +34,8 @@ export interface EpdResult {
   smooth: [number, number][];
   /** [Step 기준 시간 G, 미분 값] */
   diff: [number, number][];
+  /** [Step 기준 시간, 미분 값] 처음 (Smooth + 미분 범위)초 전 구간: 모인 데이터만으로 계산한 참고선 (EPD 판정엔 안 씀) */
+  lead: [number, number][];
   /** EPD Time (Step 기준 초) · 못 찾으면 null */
   epd: number | null;
   /** CLN Step 동안 Pressure가 거의 변하지 않음 (1 mTorr 미만) → EPD 판단 불가 */
@@ -122,6 +124,29 @@ export function computeEpd(file: ParsedLogFile, p: EpdParams = EPD_DEFAULT): Epd
       break;
     }
   }
+  // 앞 구간 참고선: 시점 t까지 모인 데이터로 (t의 뒤쪽 S초 평균 − w초 전의 뒤쪽 S초 평균) ÷ w, w = min(R, t)
+  const lead: [number, number][] = [];
+  if (diff.length) {
+    const firstG = diff[0][0];
+    const tailAvg = (t: number) => {
+      let s = 0;
+      let c = 0;
+      for (let q = 0; q < n && T[q] <= t + 1e-9; q++) {
+        if (T[q] >= t - S - 1e-9) {
+          s += P[q];
+          c++;
+        }
+      }
+      return c ? s / c : P[0];
+    };
+    for (let m = 0; m < n && T[m] < firstG - 1e-9; m++) {
+      const t = T[m];
+      if (t < 1) continue;
+      const w = Math.min(R, t);
+      lead.push([t, Math.round(((tailAvg(t) - tailAvg(t - w)) / w) * k10) / k10]);
+    }
+    if (lead.length) lead.push(diff[0]);
+  }
   const noSignal = Math.max(...P) - Math.min(...P) < 1;
   if (noSignal) epd = null;
 
@@ -134,6 +159,7 @@ export function computeEpd(file: ParsedLogFile, p: EpdParams = EPD_DEFAULT): Epd
     stepDur,
     smooth: E.map((e, i) => [Math.round(e * 1000) / 1000, sm[i]] as [number, number]).filter(([e]) => e <= stepDur + 1e-9),
     diff,
+    lead,
     epd,
     noSignal,
     oeTarget,
