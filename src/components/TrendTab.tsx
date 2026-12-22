@@ -155,34 +155,6 @@ export const CATEGORY_STYLES: Record<MetricDefinition['category'], {
   },
 };
 
-/** RPSC On/Off 신호 (원본 열 'RPSC Plasma ON' · 'RPSC On Set') → 1 = On · 0 = Off · 열 없으면 NaN */
-const RPSC_SIG_NAMES: Record<string, string[]> = {
-  plasma: ['rpscplasmaon', 'rpscplasma'],
-  onset: ['rpsconset', 'rpscon'],
-};
-const sigKeyCache = new Map<string, string | null>();
-const rpscSignal = (r: RawLogRow, kind: 'plasma' | 'onset'): number => {
-  const av = r.allValues;
-  if (!av) return NaN;
-  const keys = Object.keys(av);
-  const cacheId = `${kind}|${keys.length}|${keys[0] ?? ''}|${keys[keys.length - 1] ?? ''}`;
-  let k = sigKeyCache.get(cacheId);
-  if (k === undefined) {
-    const norm = (x: string) => x.toLowerCase().replace(/[\s._\-()]/g, '');
-    k = null;
-    for (const n of RPSC_SIG_NAMES[kind]) {
-      const f = keys.find(x => norm(x) === n);
-      if (f) {
-        k = f;
-        break;
-      }
-    }
-    sigKeyCache.set(cacheId, k);
-  }
-  if (!k) return NaN;
-  return /^(on|1|true|enable|enabled)$/i.test(String(av[k] ?? '').trim()) ? 1 : 0;
-};
-
 const STANDARD_METRICS: MetricDefinition[] = [
   { id: 'rfForwardAct', name: 'RF Forward Power(Act)', unit: 'W', category: 'RF', getter: r => r.rfForwardPowerAct },
   { id: 'rfReflect', name: 'RF Reflect Power', unit: 'W', category: 'Reflect', getter: r => r.rfReflectPower },
@@ -203,8 +175,6 @@ const STANDARD_METRICS: MetricDefinition[] = [
   { id: 'oxyAr', name: 'Oxy.Ar', unit: 'sccm', category: 'Gas', getter: r => r.oxyAr },
   { id: 'rpscForward', name: 'RPSC Forward Power', unit: 'W', category: 'RPSC', getter: r => r.rpscForward },
   { id: 'rpscReflect', name: 'RPSC Reflect Power', unit: 'W', category: 'RPSC', getter: r => r.rpscReflect },
-  { id: 'rpscPlasma', name: 'RPSC Plasma ON (1=On)', unit: 'On/Off', category: 'RPSC', getter: r => rpscSignal(r, 'plasma') },
-  { id: 'rpscOnSet', name: 'RPSC On Set (1=On)', unit: 'On/Off', category: 'RPSC', getter: r => rpscSignal(r, 'onset') },
   { id: 'gateIn1', name: 'Gate In 1 (Temp)', unit: '℃', category: 'Heater', getter: r => r.gateIn1 },
   { id: 'windowIn3', name: 'Window In 3 (Temp)', unit: '℃', category: 'Heater', getter: r => r.windowIn3 },
   { id: 'liftSpacing', name: 'Lift Spacing', unit: 'mils', category: 'Lift', getter: r => r.liftSpacing },
@@ -234,8 +204,6 @@ const MULTI_COLORS: Record<string, string> = {
   oxyAr: '#059669',
   rpscForward: '#DC2626',
   rpscReflect: '#BE123C',
-  rpscPlasma: '#BE185D',
-  rpscOnSet: '#7C3AED',
   gateIn1: '#B91C1C',
   windowIn3: '#BE185D',
   liftSpacing: '#4F46E5',
