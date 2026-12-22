@@ -296,7 +296,7 @@ const ManagerGroup: React.FC<{ tone: GraphTone; title: string; sub?: string; rig
 };
 /** 그래프 영역의 구역 제목 띠 */
 /** EPD 조건 숫자 칸: 입력 중에는 글자 그대로 두고, 올바른 숫자일 때만 반영 (칸이 넓어 값이 잘리지 않음) */
-const EpdNumInput: React.FC<{ value: number; onCommit: (v: number) => void }> = ({ value, onCommit }) => {
+const EpdNumInput: React.FC<{ value: number; onCommit: (v: number) => void; unitPad?: boolean }> = ({ value, onCommit, unitPad = false }) => {
   const [draft, setDraft] = useState<string>(String(value));
   useEffect(() => setDraft(String(value)), [value]);
   return (
@@ -310,7 +310,7 @@ const EpdNumInput: React.FC<{ value: number; onCommit: (v: number) => void }> = 
         if (Number.isFinite(v) && v >= 0) onCommit(v);
       }}
       onBlur={() => setDraft(String(value))}
-      className="w-full min-w-0 h-[22px] px-1.5 border border-slate-300 rounded-md bg-white text-[11px] font-semibold tabular-nums text-right text-[#0F172A] focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+      className={`w-full min-w-0 h-[22px] pl-1.5 ${unitPad ? 'pr-4' : 'pr-1.5'} border border-slate-300 rounded-md bg-white text-[11px] font-semibold tabular-nums text-right text-[#0F172A] focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]`}
     />
   );
 };
@@ -906,9 +906,12 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
         {/* ── Ⓐ Run 상세 분석: 한 Run의 여러 Parameter (통합 그래프) ── */}
         <ManagerGroup tone="a" title="Run 상세 분석" sub="한 Run의 여러 Parameter">
         {/* Section 1: 통합 그래프 (Run 1개의 여러 Parameter를 한 그래프에, 좌·우 2축) */}
-        <div className="space-y-1.5" data-multi-manager>
+        <div className="space-y-1.5 rounded-xl border border-[#DDD6FE] bg-[#FAF8FF] p-2" data-multi-manager>
           <div className="flex items-center justify-between text-[10.5px]">
-            <span className="font-bold text-[#334155]">통합 그래프 표시</span>
+            <span className="flex items-center gap-1.5 font-bold text-[#5B21B6]">
+              <span className="w-1 h-3.5 rounded-full bg-[#7C3AED]" />
+              통합 그래프 설정
+            </span>
             <button
               type="button"
               role="switch"
@@ -1023,9 +1026,10 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
         </div>
         {/* NF3 Cleaning EPD (CLN Run만) */}
         {multiOn && multiIsCln && (
-          <div data-epd-manager className="space-y-1 pt-1.5 border-t border-slate-300">
-            <div className="flex items-center justify-between">
-              <label htmlFor="epd-toggle" className="text-[10.5px] font-bold text-[#047857] cursor-pointer select-none" title="A4 EPD 분석 엑셀 '방법1(미분)'과 같은 계산 · NF3가 가장 긴 CLN Step">
+          <div data-epd-manager className="mt-2 rounded-xl border border-[#A7F3D0] bg-[#F0FDF4] overflow-hidden">
+            <div className={`flex items-center justify-between px-2 py-1.5 bg-[#DCFCE7] ${epdOn ? 'border-b border-[#A7F3D0]' : ''}`}>
+              <label htmlFor="epd-toggle" className="flex items-center gap-1.5 text-[10.5px] font-bold text-[#047857] cursor-pointer select-none" title="A4 EPD 분석 엑셀 '방법1(미분)'과 같은 계산 · NF3가 가장 긴 CLN Step">
+                <span className="w-1 h-3.5 rounded-full bg-[#059669]" />
                 P-EPD 산출 설정
               </label>
               <button
@@ -1040,20 +1044,20 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
               </button>
             </div>
             {epdOn && (
-              <>
-                <div data-epd-params className="grid grid-cols-2 gap-1.5">
+              <div className="p-2 space-y-1.5">
+                <div data-epd-params className="grid grid-cols-6 gap-1.5">
                   {([
-                    ['base', 'Base EPD Time', 's', 'EPD를 찾기 시작하는 시간 (CLN Step 시작 기준)'],
-                    ['smooth', 'Graph Smooth', 's', 'Pressure 평균 구간'],
-                    ['range', '1차 미분 범위', 's', '기울기 = (지금 평균 − 이 시간 전 평균) ÷ 이 시간'],
-                    ['round', 'ROUND', '자리', '기울기 반올림 소수 자리'],
-                    ['overEtch', 'Over Etch', '%', 'Over Etch 시 = EPD × (1 + Over Etch ÷ 100) · 0이면 안 씀'],
-                  ] as const).map(([k, label, unit, tip]) => (
-                    <label key={k} className="block min-w-0 px-1.5 pt-1 pb-1.5 rounded-lg border border-slate-300 bg-white" title={tip}>
-                      <span className="block text-[9.5px] font-semibold text-[#475569] whitespace-nowrap overflow-hidden text-ellipsis">{label}</span>
-                      <span className="mt-0.5 flex items-center gap-1">
-                        <EpdNumInput value={epdP[k]} onCommit={v => setEpdParams(prev => ({ ...epdParamsOf(prev), [k]: k === 'round' ? Math.round(v) : v }))} />
-                        <span className="shrink-0 text-[9.5px] text-[#64748B]">{unit}</span>
+                    ['base', 'Base EPD Time', 's', 'EPD를 찾기 시작하는 시간 (CLN Step 시작 기준)', 'col-span-3'],
+                    ['smooth', 'Graph Smooth', 's', 'Pressure 평균 구간', 'col-span-3'],
+                    ['range', '미분 범위', 's', '1차 미분 범위: 기울기 = (지금 평균 − 이 시간 전 평균) ÷ 이 시간', 'col-span-2'],
+                    ['round', 'ROUND', '', '기울기 반올림 소수 자리', 'col-span-2'],
+                    ['overEtch', 'Over Etch', '%', 'Over Etch 시 = EPD × (1 + Over Etch ÷ 100) · 0이면 안 씀', 'col-span-2'],
+                  ] as const).map(([k, label, unit, tip, span]) => (
+                    <label key={k} className={`${span} block min-w-0 px-1 pt-1 pb-1 rounded-lg border border-[#BBF7D0] bg-white`} title={tip}>
+                      <span className="block px-0.5 text-[9.5px] font-semibold text-[#475569] whitespace-nowrap">{label}</span>
+                      <span className="mt-0.5 relative block">
+                        <EpdNumInput value={epdP[k]} unitPad={!!unit} onCommit={v => setEpdParams(prev => ({ ...epdParamsOf(prev), [k]: k === 'round' ? Math.round(v) : v }))} />
+                        {unit && <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] font-semibold text-[#94A3B8]">{unit}</span>}
                       </span>
                     </label>
                   ))}
@@ -1064,7 +1068,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
                     기본 조건으로 (100 · 10 · 30 · 3 · OE 0%)
                   </button>
                 )}
-              </>
+              </div>
             )}
           </div>
         )}
