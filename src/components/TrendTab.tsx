@@ -3,7 +3,8 @@ import { RefreshCw, SlidersHorizontal, Check, Globe, Layers, ChevronDown, Chevro
 import { AnalysisFileResult, ParsedLogFile, RawLogRow } from '../types/pecvd';
 import { ManagerPortal, ManagerHeader } from './ManagerShell';
 import { changedSince, useStoredState } from '../utils/trendStore';
-import { MultiParamChart, MultiSeries, MultiStep } from './MultiParamChart';
+import { EpdOverlay, MultiParamChart, MultiSeries, MultiStep } from './MultiParamChart';
+import { computeEpd, EPD_DEFAULT, EpdParams } from '../utils/epd';
 import { autoAxisLayout } from '../utils/multiAxis';
 import { copyTextAndTables } from '../utils/richCopy';
 import { CopyImageButton } from './CopyImageButton';
@@ -593,6 +594,34 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
   const setMultiSideOverride = multiIsCln ? setMultiSideCln : setMultiSideDepo;
   const multiGasHidden = multiIsCln ? multiGasHiddenCln : multiGasHiddenDepo;
   const setMultiGasHidden = multiIsCln ? setMultiGasHiddenCln : setMultiGasHiddenDepo;
+  // NF3 Cleaning EPD (CLN Run · NF3가 가장 긴 CLN Step)
+  const [epdOn, setEpdOn] = useStoredState<boolean>('trend.epdOn', true);
+  const [epdParams, setEpdParams] = useStoredState<EpdParams>('trend.epdParams', EPD_DEFAULT);
+  const epdOverlay = useMemo<EpdOverlay | null>(() => {
+    if (!multiIsCln || !epdOn || !multiFile) return null;
+    const e = computeEpd(multiFile, epdParams);
+    if (!e) return null;
+    const res = results.find(r => r.fileId === multiFile.id);
+    const off = timeAlignment === 'rfOn' ? getRfOnOffsetSec(multiFile, res) : 0;
+    const X = (t: number) => Math.round((e.stepStart + t - off) * 1000) / 1000;
+    return {
+      stepName: e.stepName,
+      smooth: e.smooth.map(([t, v]) => [X(t), v] as [number, number]),
+      diff: e.diff.map(([t, v]) => [X(t), v] as [number, number]),
+      epdX: e.epd !== null ? X(e.epd) : null,
+      equipX: e.equipEpd !== null ? X(e.equipEpd) : null,
+      startX: X(0),
+      endX: X(e.stepDur),
+      baseX: X(e.params.base),
+      epd: e.epd,
+      equipEpd: e.equipEpd,
+      dur: e.stepDur,
+      overClean: e.overClean,
+      overCleanPct: e.overCleanPct,
+      atBase: e.atBase,
+      params: e.params,
+    };
+  }, [multiIsCln, epdOn, multiFile, epdParams, results, timeAlignment]);
   const multiData = useMemo(() => {
     if (!multiFile) return null;
     const res = results.find(r => r.fileId === multiFile.id);
@@ -941,6 +970,59 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
             </>
           )}
         </div>
+        {/* NF3 Cleaning EPD (CLN Run만) */}
+        {multiOn && multiIsCln && (
+          <div data-epd-manager className="space-y-1 pt-1.5 border-t border-slate-300">
+            <div className="flex items-center justify-between">
+              <label htmlFor="epd-toggle" className="text-[10.5px] font-bold text-[#047857] cursor-pointer select-none" title="A4 EPD 분석 엑셀 '방법1(미분)'과 같은 계산 · NF3가 가장 긴 CLN Step">
+                NF3 Cleaning EPD
+              </label>
+              <button
+                id="epd-toggle"
+                type="button"
+                role="switch"
+                aria-checked={epdOn}
+                onClick={() => setEpdOn(v => !v)}
+                className={`relative w-8 h-4 rounded-full transition-colors cursor-pointer ${epdOn ? 'bg-[#059669]' : 'bg-slate-300'}`}
+              >
+                <span className={`absolute top-0.5 w-3 h-3 rounded-full bg-white shadow transition-all ${epdOn ? 'left-[18px]' : 'left-0.5'}`} />
+              </button>
+            </div>
+            {epdOn && (
+              <>
+                <div className="grid grid-cols-2 gap-1">
+                  {([
+                    ['base', 'Base EPD', 's', 'EPD를 찾기 시작하는 시간 (CLN Step 시작 기준)'],
+                    ['smooth', 'Smooth', 's', 'Pressure 평균 구간'],
+                    ['range', '미분 범위', 's', '기울기 = (지금 평균 − 이 시간 전 평균) ÷ 이 시간'],
+                    ['round', 'ROUND', '자리', '기울기 반올림 소수 자리 · 0이 되는 첫 시점이 EPD'],
+                  ] as const).map(([k, label, unit, tip]) => (
+                    <label key={k} className="flex items-center gap-1 text-[10px] text-[#334155]" title={tip}>
+                      <span className="w-[46px] shrink-0 font-semibold">{label}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        step={k === 'round' ? 1 : 1}
+                        value={epdParams[k]}
+                        onChange={e => {
+                          const v = parseFloat(e.target.value);
+                          if (Number.isFinite(v) && v >= 0) setEpdParams(prev => ({ ...prev, [k]: v }));
+                        }}
+                        className="w-full min-w-0 px-1 py-0.5 border border-slate-300 rounded text-[10.5px] tabular-nums text-right"
+                      />
+                      <span className="text-[9.5px] text-[#94A3B8] w-4 shrink-0">{unit}</span>
+                    </label>
+                  ))}
+                </div>
+                {JSON.stringify(epdParams) !== JSON.stringify(EPD_DEFAULT) && (
+                  <button type="button" onClick={() => setEpdParams(EPD_DEFAULT)} className="text-[10px] font-semibold text-[#64748B] hover:text-[#047857] cursor-pointer">
+                    기본 조건으로 (100 · 10 · 30 · 3)
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
 
         </ManagerGroup>
 
@@ -1172,6 +1254,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
         )}
         {multiOn && multiData && multiData.series.length > 0 && (
           <MultiParamChart
+            epd={epdOverlay}
             runLabel={multiData.label}
             series={multiData.series}
             axes={multiData.axes}

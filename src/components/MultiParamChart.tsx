@@ -29,7 +29,27 @@ export interface MultiStep {
   end: number;
 }
 
+/** NF3 Cleaning EPD 표시 (x는 그래프 시간축 값) */
+export interface EpdOverlay {
+  stepName: string;
+  smooth: [number, number][];
+  diff: [number, number][];
+  epdX: number | null;
+  equipX: number | null;
+  startX: number;
+  endX: number;
+  baseX: number;
+  epd: number | null;
+  equipEpd: number | null;
+  dur: number;
+  overClean: number | null;
+  overCleanPct: number | null;
+  atBase?: boolean;
+  params: { base: number; smooth: number; range: number; round: number };
+}
+
 interface Props {
+  epd?: EpdOverlay | null;
   runLabel: string;
   series: MultiSeries[];
   /** 자동 배치에서 정한 좌·우 축 범위 (없으면 데이터로 계산) */
@@ -96,9 +116,18 @@ const axisRange = (list: MultiSeries[]): { lo: number; hi: number; step: number 
   return { lo: Math.floor(lo / step) * step, hi: Math.ceil((hi * 1.04) / step) * step, step };
 };
 
-export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps, showSteps, stepColors, timeLabel, selectMode = false, range: rangeProp, onRangeChange }) => {
+const DH = 120; // EPD 기울기 패널 높이
+const D_PAD_T = 12;
+const D_PAD_B = 14;
+const C_EPD = '#059669';
+const C_EQUIP = '#64748B';
+const C_DIFF = '#7C3AED';
+const C_SMOOTH = '#0F172A';
+
+export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series, axes, steps, showSteps, stepColors, timeLabel, selectMode = false, range: rangeProp, onRangeChange }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const diffRef = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(900);
   const [view, setView] = useState<[number, number] | null>(null);
   const [hoverT, setHoverT] = useState<number | null>(null);
@@ -245,11 +274,34 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
     g.strokeStyle = '#94A3B8';
     g.strokeRect(PAD_L + 0.5, PAD_T + 0.5, plotW - 1, plotH - 1);
 
+    // EPD: Over Clean 구간 (EPD ~ CLN 끝) 옅은 빨강
+    if (epd && epd.epdX !== null) {
+      const a = Math.max(PAD_L, xOf(epd.epdX));
+      const b = Math.min(PAD_L + plotW, xOf(epd.endX));
+      if (b > a) {
+        g.fillStyle = 'rgba(225, 29, 72, 0.07)';
+        g.fillRect(a, PAD_T, b - a, plotH);
+      }
+    }
     // 선
     g.save();
     g.beginPath();
     g.rect(PAD_L, PAD_T, plotW, plotH);
     g.clip();
+    // EPD: Pressure Smooth (T/V Pressure와 같은 축, 검은 점선)
+    if (epd) {
+      const pres = series.find(s => s.id === 'tvPressure');
+      const ax = pres ? (pres.side === 'L' ? axL : axR) : null;
+      if (ax && epd.smooth.length) {
+        g.strokeStyle = C_SMOOTH;
+        g.lineWidth = 1.3;
+        g.setLineDash([5, 3]);
+        g.beginPath();
+        epd.smooth.forEach(([t, v], i) => (i ? g.lineTo(xOf(t), yOf(v, ax)) : g.moveTo(xOf(t), yOf(v, ax))));
+        g.stroke();
+        g.setLineDash([]);
+      }
+    }
     series.forEach(s => {
       const ax = s.side === 'L' ? axL : axR;
       if (!ax || s.points.length === 0) return;
@@ -296,6 +348,54 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
       });
     }
     g.restore();
+    // EPD 세로선 · 이름표
+    if (epd) {
+      // align: 'c' 가운데 · 'r' 선 오른쪽 · 'l' 선 왼쪽
+      const badge = (x: number, y: number, text: string, color: string, bg: string, align: 'c' | 'l' | 'r' = 'c') => {
+        g.save();
+        g.font = 'bold 10px Inter, "Inter Embedded", sans-serif';
+        const lw = g.measureText(text).width;
+        const want = align === 'r' ? x + 4 + lw / 2 + 4 : align === 'l' ? x - 4 - lw / 2 - 4 : x;
+        const cx = Math.max(PAD_L + lw / 2 + 4, Math.min(PAD_L + plotW - lw / 2 - 4, want));
+        g.fillStyle = bg;
+        g.fillRect(Math.round(cx - lw / 2 - 4), y, Math.round(lw + 8), 14);
+        g.strokeStyle = color;
+        g.lineWidth = 1;
+        g.strokeRect(Math.round(cx - lw / 2 - 4) + 0.5, y + 0.5, Math.round(lw + 8), 14);
+        g.fillStyle = color;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(text, Math.round(cx), y + 7.5);
+        g.restore();
+      };
+      const vline = (t: number, color: string, dash: number[], w: number) => {
+        const x = xOf(t);
+        if (x < PAD_L || x > PAD_L + plotW) return null;
+        g.save();
+        g.strokeStyle = color;
+        g.lineWidth = w;
+        g.setLineDash(dash);
+        g.beginPath();
+        g.moveTo(Math.round(x) + 0.5, PAD_T);
+        g.lineTo(Math.round(x) + 0.5, PAD_T + plotH);
+        g.stroke();
+        g.restore();
+        return x;
+      };
+      if (epd.equipX !== null) {
+        const x = vline(epd.equipX, C_EQUIP, [4, 3], 1.2);
+        if (x !== null) badge(x, PAD_T + 3, `장비 EPD ${epd.equipEpd?.toFixed(1)}s`, '#334155', 'rgba(241,245,249,0.96)', epd.epdX !== null && epd.equipX <= epd.epdX ? 'l' : 'r');
+      }
+      if (epd.epdX !== null) {
+        const x = vline(epd.epdX, C_EPD, [], 2);
+        if (x !== null) badge(x, PAD_T + 3, `EPD ${epd.epd?.toFixed(1)}s`, '#047857', 'rgba(236,253,245,0.97)', epd.equipX !== null && epd.equipX > epd.epdX ? 'l' : 'r');
+        const xe = xOf(epd.endX);
+        if (epd.overClean !== null && xe > PAD_L && xOf(epd.epdX) < PAD_L + plotW) {
+          const mid = (Math.max(PAD_L, xOf(epd.epdX)) + Math.min(PAD_L + plotW, xe)) / 2;
+          badge(mid, PAD_T + plotH - 18, `Over Clean ${epd.overClean.toFixed(1)}s (${epd.overCleanPct?.toFixed(0)}%)`, '#BE123C', 'rgba(255,241,242,0.96)');
+        }
+      }
+    }
     // 구간 길이 이름표 (띠 위쪽, B 그래프와 같은 모양)
     if (shade) {
       const a = Math.max(x0, Math.min(shade[0], shade[1]));
@@ -318,7 +418,118 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
         g.restore();
       }
     }
-  }, [series, width, x0, x1, hoverT, axL, axR, steps, showSteps, range, draft, timeLabel]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [series, width, x0, x1, hoverT, axL, axR, steps, showSteps, range, draft, timeLabel, epd]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // EPD 기울기 패널 (아래, 같은 시간축)
+  const diffAx = useMemo(() => {
+    if (!epd || !epd.diff.length) return null;
+    let lo = 0;
+    let hi = 0;
+    // 처음 급상승 구간은 빼고 (Base의 60% 이후) 범위를 잡아 0 근처를 잘 보이게 · 넘치는 선은 위로 잘림
+    const from = epd.startX + epd.params.base * 0.6;
+    epd.diff.forEach(([t, v]) => {
+      if (t < x0 || t > x1 || t < from) return;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    });
+    if (hi - lo < 1e-6) hi = lo + 0.1;
+    hi = Math.max(hi, (hi - lo) * 0.25);
+    lo = Math.min(lo, -(hi - lo) * 0.15);
+    const step = niceStep((hi - lo) * 1.1, 3);
+    return { lo: Math.floor(lo / step) * step, hi: Math.ceil(hi / step) * step, step };
+  }, [epd, x0, x1]);
+  useEffect(() => {
+    const cv = diffRef.current;
+    if (!cv || !epd || !diffAx) return;
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(width * dpr);
+    cv.height = Math.round(DH * dpr);
+    const g = cv.getContext('2d');
+    if (!g) return;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, width, DH);
+    g.font = '10px Inter, "Inter Embedded", sans-serif';
+    const ph = DH - D_PAD_T - D_PAD_B;
+    const y = (v: number) => D_PAD_T + ph - ((v - diffAx.lo) / (diffAx.hi - diffAx.lo)) * ph;
+    // Over Clean 구간
+    if (epd.epdX !== null) {
+      const a = Math.max(PAD_L, xOf(epd.epdX));
+      const b = Math.min(PAD_L + plotW, xOf(epd.endX));
+      if (b > a) {
+        g.fillStyle = 'rgba(225, 29, 72, 0.07)';
+        g.fillRect(a, D_PAD_T, b - a, ph);
+      }
+    }
+    // Base 이전 (EPD 찾지 않는 구간) 옅은 회색
+    {
+      const a = Math.max(PAD_L, xOf(epd.startX));
+      const b = Math.min(PAD_L + plotW, xOf(epd.baseX));
+      if (b > a) {
+        g.fillStyle = 'rgba(148, 163, 184, 0.12)';
+        g.fillRect(a, D_PAD_T, b - a, ph);
+      }
+    }
+    g.textBaseline = 'middle';
+    g.textAlign = 'right';
+    g.fillStyle = '#475569';
+    for (let v = diffAx.lo; v <= diffAx.hi + diffAx.step * 1e-6; v += diffAx.step) {
+      g.strokeStyle = Math.abs(v) < 1e-9 ? '#64748B' : '#E2E8F0';
+      g.lineWidth = Math.abs(v) < 1e-9 ? 1.2 : 1;
+      g.beginPath();
+      g.moveTo(PAD_L, Math.round(y(v)) + 0.5);
+      g.lineTo(PAD_L + plotW, Math.round(y(v)) + 0.5);
+      g.stroke();
+      g.fillText(fmtTick(v, diffAx.step), PAD_L - 6, y(v));
+    }
+    g.strokeStyle = '#94A3B8';
+    g.lineWidth = 1;
+    g.strokeRect(PAD_L + 0.5, D_PAD_T + 0.5, plotW - 1, ph - 1);
+    g.save();
+    g.beginPath();
+    g.rect(PAD_L, D_PAD_T, plotW, ph);
+    g.clip();
+    g.strokeStyle = C_DIFF;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    let started = false;
+    epd.diff.forEach(([t, v]) => {
+      if (t < x0 - 2 || t > x1 + 2) return;
+      if (!started) {
+        g.moveTo(xOf(t), y(v));
+        started = true;
+      } else g.lineTo(xOf(t), y(v));
+    });
+    g.stroke();
+    const vl = (t: number, color: string, dash: number[], w: number) => {
+      const x = xOf(t);
+      if (x < PAD_L || x > PAD_L + plotW) return;
+      g.strokeStyle = color;
+      g.lineWidth = w;
+      g.setLineDash(dash);
+      g.beginPath();
+      g.moveTo(Math.round(x) + 0.5, D_PAD_T);
+      g.lineTo(Math.round(x) + 0.5, D_PAD_T + ph);
+      g.stroke();
+      g.setLineDash([]);
+    };
+    vl(epd.baseX, '#94A3B8', [2, 3], 1);
+    if (epd.equipX !== null) vl(epd.equipX, C_EQUIP, [4, 3], 1.2);
+    if (epd.epdX !== null) vl(epd.epdX, C_EPD, [], 2);
+    if (hoverT !== null && hoverT >= x0 && hoverT <= x1) vl(hoverT, '#334155', [4, 3], 1);
+    g.restore();
+    // 글자
+    g.textAlign = 'left';
+    g.textBaseline = 'top';
+    g.font = 'bold 10px Inter, "Inter Embedded", sans-serif';
+    g.fillStyle = C_DIFF;
+    g.fillText(`Pressure 기울기 (mTorr/s · ${epd.params.range}초 미분)`, PAD_L + 6, D_PAD_T + 3);
+    const xb = xOf(epd.baseX);
+    if (xb > PAD_L && xb < PAD_L + plotW - 60) {
+      g.fillStyle = '#64748B';
+      g.font = '10px Inter, "Inter Embedded", sans-serif';
+      g.fillText(`Base ${epd.params.base}s`, xb + 3, D_PAD_T + ph - 13);
+    }
+  }, [epd, diffAx, width, x0, x1, hoverT]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 마우스: 휠 = 확대, 드래그 = 이동, Shift+드래그 = 구간
   const pxOf = (e: React.MouseEvent | WheelEvent) => {
@@ -482,6 +693,33 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
         </span>
       </div>
       {!collapsed && (<>
+      {epd && (
+        <div data-epd-info className="mx-2 mt-2 px-2.5 py-1.5 rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#064E3B]">
+          <b className="text-[#047857]">NF3 Cleaning EPD · {epd.stepName}</b>
+          <span>
+            EPD Time <b className="tabular-nums text-[13px]">{epd.epd !== null ? `${epd.epd.toFixed(1)}s` : '못 찾음'}</b>
+          </span>
+          <span>
+            {epd.stepName} 진행 <b className="tabular-nums">{epd.dur.toFixed(1)}s</b>
+          </span>
+          {epd.overClean !== null && (
+            <span className="text-[#BE123C]">
+              Over Clean <b className="tabular-nums">{epd.overClean.toFixed(1)}s ({epd.overCleanPct?.toFixed(1)}%)</b>
+            </span>
+          )}
+          {epd.atBase && (
+            <span className="px-1.5 py-0.5 rounded bg-[#FEF3C7] border border-[#FCD34D] text-[#92400E] text-[10.5px] font-semibold" title="Base EPD Time 이전에 이미 기울기가 0 → Base 값을 줄여 보세요">
+              Base 전에 이미 평탄 (Base 조정 검토)
+            </span>
+          )}
+          <span className="text-[#334155]">
+            장비 EPD <b className="tabular-nums">{epd.equipEpd !== null ? `${epd.equipEpd.toFixed(1)}s` : '기록 없음'}</b>
+          </span>
+          <span className="ml-auto text-[10px] text-[#475569]">
+            조건: Base {epd.params.base}s · Smooth {epd.params.smooth}s · 미분 {epd.params.range}s · ROUND {epd.params.round} (시간 = {epd.stepName} 시작 기준)
+          </span>
+        </div>
+      )}
       <div className="p-2 flex gap-2">
         <div className="flex-1 min-w-0">
           {/* Step 타임라인 띠 */}
@@ -520,6 +758,19 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
               }}
               onDoubleClick={() => setView(null)}
             />
+            {epd && (
+              <canvas
+                ref={diffRef}
+                data-epd-diff
+                style={{ width, height: DH, display: 'block', cursor: 'crosshair' }}
+                onMouseMove={e => {
+                  const r = diffRef.current!.getBoundingClientRect();
+                  const px = e.clientX - r.left;
+                  setHoverT(px >= PAD_L && px <= PAD_L + plotW ? tOf(px) : null);
+                }}
+                onMouseLeave={() => setHoverT(null)}
+              />
+            )}
           </div>
         </div>
         {/* 커서 값 표 */}
@@ -531,6 +782,24 @@ export const MultiParamChart: React.FC<Props> = ({ runLabel, series, axes, steps
               return st ? <span className="ml-1 font-semibold text-[#64748B]">· Step {st.step}</span> : null;
             })()}
           </div>
+          {epd && hoverT !== null && (() => {
+            const si = nearestIdx(epd.smooth, hoverT);
+            const di = nearestIdx(epd.diff, hoverT);
+            const inStep = hoverT >= epd.startX && hoverT <= epd.endX;
+            if (!inStep) return null;
+            return (
+              <>
+                <div className="flex items-center justify-between gap-1 px-2 py-1 border-b border-slate-100 text-[11px] bg-[#F8FAFC]">
+                  <span className="font-semibold text-[#0F172A]">Pressure Smooth</span>
+                  <span className="tabular-nums font-bold">{si >= 0 ? fmtVal(epd.smooth[si][1]) : '–'}</span>
+                </div>
+                <div className="flex items-center justify-between gap-1 px-2 py-1 border-b border-slate-100 text-[11px] bg-[#F8FAFC]">
+                  <span className="font-semibold" style={{ color: C_DIFF }}>기울기</span>
+                  <span className="tabular-nums font-bold">{di >= 0 ? epd.diff[di][1].toFixed(epd.params.round) : '–'}</span>
+                </div>
+              </>
+            );
+          })()}
           {series.map((s, i) => (
             <div key={s.id} className="flex items-center justify-between gap-1 px-2 py-1 border-b border-slate-100 last:border-0 text-[11px]">
               <span className="flex items-center gap-1.5 min-w-0">
