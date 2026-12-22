@@ -441,7 +441,7 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     g.font = '10px Inter, "Inter Embedded", sans-serif';
     const ph = DH - D_PAD_T - D_PAD_B;
     const y = (v: number) => D_PAD_T + ph - ((v - diffAx.lo) / (diffAx.hi - diffAx.lo)) * ph;
-    g.fillStyle = PLOT_BG;
+    g.fillStyle = '#E3EEE7';
     g.fillRect(PAD_L, D_PAD_T, plotW, ph);
     // Base 이전 (EPD 찾지 않는 구간) 옅은 회색
     {
@@ -505,9 +505,8 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     g.textBaseline = 'top';
     g.font = 'bold 10px Inter, "Inter Embedded", sans-serif';
     g.fillStyle = C_DIFF;
-    const title = `Pressure 기울기 (mTorr/s · ${epd.params.range}초 미분)`;
-    g.fillText(title, PAD_L + 6, D_PAD_T + 3);
-    const titleEnd = PAD_L + 6 + g.measureText(title).width;
+    // 제목은 카드 머리줄에 있음 (그래프 안에는 단위만 작게)
+    const titleEnd = PAD_L;
     const xb = xOf(epd.baseX);
     g.font = '10px Inter, "Inter Embedded", sans-serif';
     // Base 글자: 위쪽 (EPD 글자는 아래쪽이라 겹치지 않음), 제목과 겹치면 생략
@@ -740,6 +739,24 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
               onDoubleClick={() => setView(null)}
             />
             {epd && (
+              <div data-epd-panel className="mt-3 rounded-lg ring-1 ring-[#86D7AA] bg-[#EEF8F1] overflow-hidden" style={{ width }}>
+                <div className="flex items-center gap-1.5 px-2 py-1 bg-[#D3ECDC] border-b border-[#86D7AA]">
+                  <span className="w-1 h-3.5 rounded-full bg-[#059669] shrink-0" aria-hidden="true" />
+                  <span className="text-[11px] font-bold text-[#065F46]">P-EPD 산출 그래프</span>
+                  <span className="text-[10px] text-[#047857]">· {epd.stepName} Pressure 기울기 (mTorr/s · {epd.params.range}초 미분)</span>
+                  <span className="ml-auto flex items-center gap-1 text-[10.5px] font-bold tabular-nums">
+                    {epd.epd !== null ? (
+                      <span className="px-1.5 py-px rounded bg-white border border-[#86D7AA] text-[#059669]">EPD {epd.epd.toFixed(1)} sec</span>
+                    ) : (
+                      <span className="px-1.5 py-px rounded bg-white border border-[#FCA5A5] text-[#DC2626]">EPD 찾지 못함</span>
+                    )}
+                    {epd.oeTarget !== null && (
+                      <span className="px-1.5 py-px rounded bg-white border border-[#FDBA74] text-[#EA580C]">
+                        Over Etch {epd.params.overEtch}% {epd.oeTarget.toFixed(1)} sec
+                      </span>
+                    )}
+                  </span>
+                </div>
               <canvas
                 ref={diffRef}
                 data-epd-diff
@@ -751,6 +768,7 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
                 }}
                 onMouseLeave={() => setHoverT(null)}
               />
+              </div>
             )}
           </div>
         </div>
