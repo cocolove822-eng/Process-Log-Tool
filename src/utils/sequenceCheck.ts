@@ -12,6 +12,7 @@
  *  · 공정 끝: RF Off → 압력 제어 Off → Gas Off (같은 행은 정상 — 정상 Case C2·C3도 같은 행으로 기록됨)
  */
 import { ParsedLogFile, RawLogRow } from '../types/pecvd';
+import { cleaningStepInfo, detectCleaningSteps, isOnText, rawKey } from './cleaning';
 
 export type Verdict = 'ok' | 'warn' | 'fail' | 'na';
 export const VERDICT_RANK: Record<Verdict, number> = { na: 0, ok: 1, warn: 2, fail: 3 };
@@ -97,6 +98,8 @@ export interface SequenceReport {
   hasSgCol: boolean;
   boundaries: BoundaryCheck[];
   summary: Record<CheckKind, Verdict>;
+  /** NF3 Cleaning Log (BB · Specific Gas · RSD 해당 없음) */
+  isCleaning?: boolean;
 }
 
 /** 동시로 보는 시간 (같은 행 ~ 바로 다음 행) */
@@ -405,6 +408,246 @@ export function checkSequence(file: ParsedLogFile, depoStepsIn: number[]): Seque
     }
     attach();
   };
+
+  // ================= NF3 Cleaning Log =================
+  //  Ar Ignition → CLN1 (→ CLN2 → CLN3) · NF3가 들어가는 Step = Main Cleaning
+  const clnSteps = detectCleaningSteps(file);
+  if (clnSteps.length > 0) {
+    const kPlasma = rawKey(file, 'RPSC Plasma ON', 'RPSC Plasma');
+    const kRpscOn = rawKey(file, 'RPSC On Set', 'RPSC On');
+    const plasmaOn = (r: RawLogRow) => !!kPlasma && isOnText(r.allValues?.[kPlasma]);
+    const rpscOnSet = (r: RawLogRow) => !!kRpscOn && isOnText(r.allValues?.[kRpscOn]);
+    const isAr = (r: RawLogRow) => num(r.oxyArSet) > 0 || num(r.pyroArSet) > 0;
+    const isNf3 = (r: RawLogRow) => num(r.oxyNF3Set) > 0;
+    const rawText = (k: string | null) => (r: RawLogRow) => (k ? String(r.allValues?.[k] ?? '').trim() || '-' : '-');
+    COLS.rpscOn = { label: 'RPSC On Set', get: rawText(kRpscOn) };
+    COLS.plasma = { label: 'RPSC Plasma', get: rawText(kPlasma) };
+    COLS.rpscFwd = { label: 'RPSC Fwd', get: r => fv(r.rpscForward) };
+    COLS.tvPosSet = { label: 'T/V Pos Set', get: r => fv(r.tvPositionSet) };
+    COLS.tvPos = { label: 'T/V Pos', get: r => fv(r.tvPosition) };
+    const C_IGN = ['gas:OxyAr', 'gas:Ar', 'rpscOn', 'plasma', 'rpscFwd'];
+    const C_CLN = ['gas:OxyAr', 'gas:Ar', 'gas:NF3', 'rpscOn', 'plasma', 'rpscFwd'];
+    const C_TV = ['gas:OxyAr', 'gas:Ar', 'gas:NF3', 'tvMode', 'pSet', 'tvPosSet', 'tvPos'];
+    const C_END = ['gas:NF3', 'rpscOn', 'plasma', 'rpscFwd'];
+
+    /** end 이전에서 마지막으로 꺼짐→켜짐 된 행 (처음부터 켜져 있으면 첫 켜진 행) */
+    const riseBefore = (cond: (r: RawLogRow) => boolean, from: number, end: number) => {
+      let hit = -1;
+      for (let i = Math.max(1, from); i <= Math.min(end, rows.length - 1); i++) if (cond(rows[i]) && !cond(rows[i - 1])) hit = i;
+      if (hit < 0) hit = findFrom(from, end, cond);
+      return hit;
+    };
+    /** from~끝 사이에서 마지막으로 켜짐→꺼짐 된 행 */
+    const lastFall = (cond: (r: RawLogRow) => boolean, from: number) => {
+      let hit = -1;
+      for (let i = Math.max(1, from); i < rows.length; i++) if (cond(rows[i - 1]) && !cond(rows[i])) hit = i;
+      return hit;
+    };
+
+    const c1 = clnSteps[0];
+    const cLast = clnSteps[clnSteps.length - 1];
+    const info = cleaningStepInfo(file, c1);
+    const ign = info.ignStep;
+    const ignFirst = ign !== null ? firstIdx(ign) : Math.max(0, firstIdx(c1) - 1);
+    const c1First = firstIdx(c1);
+    const c1Last = lastIdx(c1);
+    const cLastLast = lastIdx(cLast);
+    const stepTitle = (st: number | null) => (st === null ? '-' : `Step ${st} ${setOf(st)?.name ?? ''}`.trim());
+    const cbs: BoundaryCheck[] = [];
+    const orderItem = (order: OrderStep[], okText: string): CheckItem => {
+      const v = worst(...order.map(o => o.verdict));
+      const bad = order.find(o => o.verdict === v && v !== 'ok');
+      return { kind: 'sequence', verdict: v, text: v === 'ok' ? okText : `${bad?.label}: ${bad?.note}` };
+    };
+
+    // ---- 1) Ar Ignition: Ar Flow On → RPSC On Set → RPSC Plasma On ----
+    const arOnIdx = riseBefore(isAr, 0, c1First);
+    const rpscOnIdx = kRpscOn ? riseBefore(rpscOnSet, 0, c1Last) : -1;
+    const plOnIdx = kPlasma ? riseBefore(plasmaOn, 0, c1Last) : -1;
+    {
+      const order = mkOrder(ignFirst, [
+        { label: 'Ar Flow On', idx: arOnIdx },
+        kRpscOn ? { label: 'RPSC On Set', idx: rpscOnIdx } : { label: 'RPSC On Set', idx: -1, verdict: 'warn', note: 'Log에 열 없음' },
+        kPlasma ? { label: 'RPSC Plasma On', idx: plOnIdx } : { label: 'RPSC Plasma On', idx: -1, verdict: 'warn', note: 'Log에 열 없음' },
+      ]);
+      const it = orderItem(order, 'Ar Flow On → RPSC On Set → RPSC Plasma On 순서 정상');
+      it.evidence = makeEv(ignFirst, [
+        { idx: arOnIdx, tag: 'Ar On' },
+        { idx: rpscOnIdx, tag: 'RPSC On Set' },
+        { idx: plOnIdx, tag: 'Plasma On' },
+      ], C_IGN);
+      const ev: SeqEvent[] = order.map((o, k) => ({ label: o.label, t: [arOnIdx, rpscOnIdx, plOnIdx][k] >= 0 ? tSec(rows[[arOnIdx, rpscOnIdx, plOnIdx][k]], rows[ignFirst]) : null }));
+      cbs.push({
+        title: `Ar Ignition: ${stepTitle(ign)}`,
+        setting: 'CLN 시작 전 점화',
+        expected: ['Ar Flow On', 'RPSC On Set', 'RPSC Plasma On'],
+        events: ev,
+        items: [it],
+        verdict: it.verdict,
+        order: { sequence: order },
+      });
+    }
+
+    // ---- 2) CLN 시작: NF3 Flow On(필수) · RPSC Power 상승 · Plasma 유지 · Ar 유지/Off(표시만) ----
+    {
+      const nf3OnIdx = riseBefore(isNf3, ignFirst, c1Last);
+      const ignP = info.ignPowerAvg;
+      const powIdx = info.rpscLogged && ignP ? findFrom(Math.max(0, nf3OnIdx), c1Last, r => num(r.rpscForward) >= ignP * 2) : -1;
+      const items: CheckItem[] = [];
+      const keys = [
+        { idx: plOnIdx, tag: 'Plasma On' },
+        { idx: nf3OnIdx, tag: 'NF3 On' },
+        { idx: powIdx, tag: 'RPSC Power 상승' },
+      ];
+      const ev0 = makeEv(c1First, keys, C_CLN);
+      items.push(
+        nf3OnIdx >= 0
+          ? { kind: 'sequence', verdict: 'ok', text: `NF3 Flow On (${fmtT(tSec(rows[nf3OnIdx], rows[c1First]))}, ${num(rows[nf3OnIdx].oxyNF3Set).toLocaleString()} sccm)`, evidence: ev0 }
+          : { kind: 'sequence', verdict: 'fail', text: 'CLN 시작에서 NF3 Flow On을 찾지 못했습니다 (NF3는 반드시 켜져야 함)', evidence: ev0 },
+      );
+      if (!info.rpscLogged) {
+        items.push({ kind: 'sequence', verdict: 'warn', text: 'Log에 RPSC Forward 값이 없어 Power 상승을 확인할 수 없습니다', evidence: ev0 });
+      } else if (info.powerRatio !== null) {
+        items.push({
+          kind: 'sequence',
+          verdict: info.powerRatio >= 2 ? 'ok' : 'warn',
+          text: `RPSC Power: Ignition ${Math.round(ignP ?? 0).toLocaleString()} W → CLN ${Math.round(info.rpscFwdAvg ?? 0).toLocaleString()} W (×${info.powerRatio.toFixed(1)})${info.powerRatio >= 2 ? '' : ' · 2배 미만'}`,
+          evidence: ev0,
+        });
+      }
+      // Plasma 유지: CLN Step 동안 (NF3 켜진 행, Step 시작 3초 뒤부터)
+      if (kPlasma) {
+        const offIdx = findFrom(c1First, cLastLast, (r, i) => isNf3(r) && i > 0 && plasmaOn(rows[i - 1]) && !plasmaOn(r));
+        const offAll = !rows.slice(c1First, cLastLast + 1).some(plasmaOn);
+        const pEv = makeEv(c1First, [{ idx: nf3OnIdx, tag: 'NF3 On' }, { idx: offIdx, tag: 'Plasma Off' }], C_CLN);
+        items.push(
+          offAll
+            ? { kind: 'sequence', verdict: 'fail', text: 'CLN 동안 RPSC Plasma가 꺼져 있습니다', evidence: pEv }
+            : offIdx >= 0
+              ? { kind: 'sequence', verdict: 'fail', text: `CLN 중 RPSC Plasma Off (Step ${rows[offIdx].step} ${setOf(rows[offIdx].step)?.name ?? ''}, Log ${rows[offIdx].rowIndex}행) · NF3는 계속 흐름`, evidence: pEv }
+              : { kind: 'sequence', verdict: 'ok', text: 'CLN 동안 RPSC Plasma 유지', evidence: pEv },
+        );
+      }
+      // Ar: 꺼질 수도, 같이 쓸 수도 있음 → 표시만
+      const arInCln = rowsOf(c1).filter(isAr).length >= rowsOf(c1).length * 0.5;
+      const arOffIdx = arInCln ? -1 : findFrom(ignFirst, c1Last, (r, i) => i > 0 && isAr(rows[i - 1]) && !isAr(r));
+      items.push({
+        kind: 'sequence',
+        verdict: 'ok',
+        text: arInCln
+          ? `Ar 같이 사용 (CLN1에서도 Ar ${(() => {
+              const cnt = new Map<number, number>();
+              rowsOf(c1).forEach(r => {
+                const v = num(r.oxyArSet) || num(r.pyroArSet);
+                if (v > 0) cnt.set(v, (cnt.get(v) ?? 0) + 1);
+              });
+              return ([...cnt.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? 0).toLocaleString();
+            })()} sccm)`
+          : 'CLN1 진입하며 Ar Off',
+        evidence: makeEv(c1First, [{ idx: arOffIdx, tag: 'Ar Off' }, { idx: nf3OnIdx, tag: 'NF3 On' }], C_CLN),
+      });
+      const order = mkOrder(c1First, [
+        kPlasma ? { label: 'RPSC Plasma On', idx: plOnIdx } : { label: 'RPSC Plasma On', idx: -1, verdict: 'warn', note: 'Log에 열 없음' },
+        { label: 'NF3 Flow On', idx: nf3OnIdx, ...(nf3OnIdx < 0 ? { verdict: 'fail' as Verdict, note: '없음 (필수)' } : {}) },
+        info.rpscLogged ? { label: 'RPSC Power 상승 (Ignition ×2)', idx: powIdx } : { label: 'RPSC Power 상승', idx: -1, verdict: 'warn', note: 'Log에 RPSC Forward 없음' },
+      ]);
+      cbs.push({
+        title: `CLN 시작: ${stepTitle(ign)} → ${stepTitle(c1)}`,
+        setting: arInCln ? 'Ar 같이 사용' : 'Ar Off',
+        expected: ['RPSC Plasma On', 'NF3 Flow On (필수)', 'RPSC Power 상승'],
+        events: [
+          { label: 'NF3 Flow On', t: nf3OnIdx >= 0 ? tSec(rows[nf3OnIdx], rows[c1First]) : null },
+          { label: 'RPSC Power 상승', t: powIdx >= 0 ? tSec(rows[powIdx], rows[c1First]) : null },
+        ],
+        items,
+        verdict: worst(...items.map(i => i.verdict)),
+        order: { sequence: order },
+      });
+
+      // ---- 3) T/V: Gas(Ar 또는 NF3) Flow 뒤에 동작 · 설정 없으면 Full Open ----
+      const tvCtrl = (r: RawLogRow) => {
+        const m = String(r.tvCtrlMode ?? r.tvCtrlModeSet ?? '').trim();
+        return num(r.tvPressureSet) > 0 || (m !== '' && !/open|unknown|none/i.test(m) && /[a-z]/i.test(m));
+      };
+      const tvIdx = riseBefore(tvCtrl, ignFirst, cLastLast);
+      const gasIdx = [arOnIdx, nf3OnIdx].filter(i => i >= 0).sort((a, b) => a - b)[0] ?? -1;
+      const tvEv = makeEv(tvIdx >= 0 ? tvIdx : c1First, [{ idx: gasIdx, tag: 'Gas Flow On' }, { idx: tvIdx, tag: 'T/V 동작' }], C_TV, tvIdx < 0 ? [c1First, c1First + 1] : []);
+      let tvItem: CheckItem;
+      if (tvIdx < 0) {
+        tvItem = { kind: 'sequence', verdict: 'ok', text: 'T/V 설정 없음 (Full Open으로 CLN 진행)', evidence: tvEv };
+      } else if (gasIdx >= 0 && earlier(tvIdx, tSec(rows[tvIdx], rows[0]), gasIdx, tSec(rows[gasIdx], rows[0]))) {
+        tvItem = { kind: 'sequence', verdict: 'fail', text: `T/V 동작(${String(rows[tvIdx].tvCtrlMode ?? '').trim() || '압력 제어'})이 Gas Flow On보다 먼저입니다`, evidence: tvEv };
+      } else {
+        const m = String(rows[tvIdx].tvCtrlMode ?? rows[tvIdx].tvCtrlModeSet ?? '').trim();
+        tvItem = {
+          kind: 'sequence',
+          verdict: 'ok',
+          text: `Gas Flow 뒤 T/V 동작 (${stepTitle(rows[tvIdx].step)}, ${m || 'Press'}${num(rows[tvIdx].tvPositionSet) > 0 ? ` ${num(rows[tvIdx].tvPositionSet)}%` : ''}${num(rows[tvIdx].tvPressureSet) > 0 ? ` ${num(rows[tvIdx].tvPressureSet)} mTorr` : ''})`,
+          evidence: tvEv,
+        };
+      }
+      cbs.push({
+        title: 'T/V 동작',
+        setting: tvIdx < 0 ? 'Full Open' : 'T/V 제어',
+        expected: ['Gas(Ar · NF3) Flow On', 'T/V 동작 (없으면 Full Open)'],
+        events: [],
+        items: [tvItem],
+        verdict: tvItem.verdict,
+        order: {
+          sequence: mkOrder(c1First, [
+            { label: 'Gas Flow On', idx: gasIdx },
+            tvIdx < 0 ? { label: 'T/V 동작', idx: -1, verdict: 'ok', note: '설정 없음 (Full Open)' } : { label: 'T/V 동작', idx: tvIdx },
+          ]),
+        },
+      });
+    }
+
+    // ---- 4) CLN 끝: NF3 Off → RPSC On Set Off → RPSC Plasma Off (허용 없음 · 다음 Pump Step까지 찾음) ----
+    {
+      const nextStep = steps.find(st => st > cLast);
+      const bIdx = nextStep !== undefined ? firstIdx(nextStep) : cLastLast;
+      const nf3OffIdx = lastFall(isNf3, c1First);
+      const rpscOffIdx = kRpscOn ? lastFall(rpscOnSet, ignFirst) : -1;
+      const plOffIdx = kPlasma ? lastFall(plasmaOn, ignFirst) : -1;
+      const order = mkOrder(bIdx, [
+        { label: 'NF3 Off', idx: nf3OffIdx },
+        kRpscOn ? { label: 'RPSC On Set Off', idx: rpscOffIdx } : { label: 'RPSC On Set Off', idx: -1, verdict: 'warn', note: 'Log에 열 없음' },
+        kPlasma ? { label: 'RPSC Plasma Off', idx: plOffIdx } : { label: 'RPSC Plasma Off', idx: -1, verdict: 'warn', note: 'Log에 열 없음' },
+      ]);
+      const it = orderItem(order, 'NF3 Off → RPSC On Set Off → RPSC Plasma Off 순서 정상');
+      if (it.verdict === 'ok' && plOffIdx >= 0 && rows[plOffIdx].step !== cLast) {
+        it.text += ` (Plasma Off는 ${stepTitle(rows[plOffIdx].step)}에서)`;
+      }
+      it.evidence = makeEv(bIdx, [
+        { idx: nf3OffIdx, tag: 'NF3 Off' },
+        { idx: rpscOffIdx, tag: 'RPSC On Set Off' },
+        { idx: plOffIdx, tag: 'Plasma Off' },
+      ], C_END);
+      cbs.push({
+        title: `CLN 끝: ${stepTitle(cLast)} → ${stepTitle(nextStep ?? null)}`,
+        setting: '끝 순서 (허용 없음)',
+        expected: ['NF3 Off', 'RPSC On Set Off', 'RPSC Plasma Off'],
+        events: [
+          { label: 'NF3 Off', t: nf3OffIdx >= 0 ? tSec(rows[nf3OffIdx], rows[bIdx]) : null },
+          { label: 'RPSC On Set Off', t: rpscOffIdx >= 0 ? tSec(rows[rpscOffIdx], rows[bIdx]) : null },
+          { label: 'RPSC Plasma Off', t: plOffIdx >= 0 ? tSec(rows[plOffIdx], rows[bIdx]) : null },
+        ],
+        items: [it],
+        verdict: it.verdict,
+        order: { sequence: order },
+      });
+    }
+
+    return {
+      fileId: file.id,
+      settings,
+      hasBbCol: false,
+      hasSgCol: false,
+      boundaries: cbs,
+      summary: { sequence: worst(...cbs.flatMap(b => b.items).map(i => i.verdict)), bb: 'na', sg: 'na', rsd: 'na' },
+      isCleaning: true,
+    };
+  }
 
   const boundaries: BoundaryCheck[] = [];
   const settingText = (bb: boolean | null, sg: boolean | null) =>

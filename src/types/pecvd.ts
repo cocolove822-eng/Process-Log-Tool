@@ -525,4 +525,42 @@ export interface AnalysisFileResult {
   hwEndStep: HWControlEndStepRow;
   delays: DelaysRow;
   deviation: DeviationRow;
+
+  /** NF3 Cleaning Log의 Main Cleaning Step(CLN1, CLN2 …)이면 true */
+  isCleaning?: boolean;
+  /** Cleaning Step 전용 값 (RPSC · NF3) */
+  cln?: CleaningStepInfo;
+}
+
+/** NF3 Cleaning Step 전용 분석 값 */
+export interface CleaningStepInfo {
+  stepName: string;
+  /** Step 시작 ~ 끝 실제 시간 (sec) */
+  timeAct: number | null;
+  /** T/V Pressure·Position 설정 없이 Full Open으로 진행 */
+  tvFullOpen: boolean;
+  tvMode: string;
+  /** T/V Position Set (Step 안에서 가장 많이 나온 값, %) */
+  tvPosSet: number | null;
+  /** 실제 값 구간: Step 시작 3초 뒤 ~ Step 끝, NF3 Set 켜진 행 */
+  nf3Set: number | null;
+  nf3Act: number | null;
+  nf3ErrPct: number | null;
+  oxyArSet: number | null;
+  oxyArAct: number | null;
+  rpscFwdAvg: number | null;
+  rpscRefMax: number | null;
+  /** NF3가 흐르는 동안 RPSC Plasma ON이 켜져 있던 비율 (%) */
+  plasmaOnPct: number | null;
+  /** Ar Ignition Step (CLN 직전, Ar + RPSC 켜짐) */
+  ignStep: number | null;
+  ignStepName: string;
+  /** Ignition 중 RPSC Forward 평균 (Plasma On 구간) */
+  ignPowerAvg: number | null;
+  /** CLN RPSC Forward ÷ Ignition RPSC Forward */
+  powerRatio: number | null;
+  /** Log에 RPSC Forward 값이 있는지 */
+  rpscLogged: boolean;
+  /** Log에 RPSC Plasma ON 신호가 있는지 */
+  plasmaLogged: boolean;
 }

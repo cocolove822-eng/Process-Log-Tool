@@ -34,7 +34,7 @@ export interface SpcMetricDef {
   unit: string;
   digits: number;
   /** 항목 묶음 (선택칩 정렬용) */
-  group: 'RF' | 'Matcher' | 'Pressure' | 'Time' | 'Gas' | 'Heater' | 'Timing';
+  group: 'RF' | 'Matcher' | 'Pressure' | 'Time' | 'Gas' | 'Heater' | 'Timing' | 'CLN';
   /** H/W 시점 항목: 묶음(Step 구간) 이름 */
   sub?: string;
   get: (r: AnalysisFileResult) => number | null | undefined;
@@ -136,8 +136,20 @@ export const SPC_EXTRA_METRICS: SpcMetricDef[] = [
   { id: 'x_side5', name: 'Side1 In5', unit: '℃', digits: 1, group: 'Heater', get: devAvg('side1In5') },
   ...buildTimingMetrics(),
 ];
+/** NF3 Cleaning Step 전용 (CLN 묶음을 고르면 이 목록이 기본) */
+export const SPC_CLN_METRICS: SpcMetricDef[] = [
+  { id: 'c_rpscFwd', name: 'RPSC Power', unit: 'W', digits: 0, group: 'CLN', get: r => r.cln?.rpscFwdAvg, emptyHint: 'Log에 RPSC Forward 값 없음' },
+  { id: 'c_rpscRef', name: 'RPSC Ref. Max', unit: 'W', digits: 1, group: 'CLN', get: r => r.cln?.rpscRefMax, emptyHint: 'Log에 RPSC Reflect 값 없음' },
+  { id: 'c_nf3', name: 'NF3 실제', unit: 'sccm', digits: 1, group: 'CLN', get: r => r.cln?.nf3Act },
+  { id: 'c_oxyAr', name: 'Oxy.Ar 실제', unit: 'sccm', digits: 1, group: 'CLN', get: r => r.cln?.oxyArAct },
+  { id: 'c_plasma', name: 'RPSC Plasma On', unit: '%', digits: 1, group: 'CLN', get: r => r.cln?.plasmaOnPct },
+  { id: 'c_time', name: 'CLN Time', unit: 's', digits: 1, group: 'CLN', get: r => r.cln?.timeAct },
+  { id: 'c_ignP', name: 'Ignition RPSC Power', unit: 'W', digits: 0, group: 'CLN', get: r => r.cln?.ignPowerAvg, emptyHint: 'Log에 RPSC Forward 값 없음' },
+];
+export const SPC_CLN_DEFAULT = ['c_rpscFwd', 'c_nf3', 'c_time', 'tvPosAvg'];
+
 /** 기본 목록 + 추가 목록 */
-export const SPC_ALL_METRICS: SpcMetricDef[] = [...SPC_METRICS, ...SPC_EXTRA_METRICS];
+export const SPC_ALL_METRICS: SpcMetricDef[] = [...SPC_METRICS, ...SPC_EXTRA_METRICS, ...SPC_CLN_METRICS];
 /** 화면 이름: 'Vdc (V)' */
 export const spcMetricLabel = (m: SpcMetricDef) => `${m.name} (${m.unit})`;
 

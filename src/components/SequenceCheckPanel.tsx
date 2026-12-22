@@ -346,6 +346,7 @@ const onSteps = (r: SequenceReport, key: 'sg' | 'bb'): OnGroup[] | null => {
   });
 };
 const onStepsText = (r: SequenceReport, key: 'sg' | 'bb') => {
+  if (r.isCleaning) return 'CLN · 해당 없음';
   const g = onSteps(r, key);
   return g === null ? 'Log에 열 없음' : g.length ? g.map(x => x.text).join(', ') : '없음';
 };
@@ -483,6 +484,10 @@ export const SequenceCheckPanel: React.FC<{
                         <td key={key} data-seq-on={key} className={`${td}`}>
                           {!report ? (
                             <span className="text-[10.5px] text-[#94A3B8]">Depo Step 없음</span>
+                          ) : report.isCleaning ? (
+                            <span className="px-1.5 rounded border text-[10.5px] font-bold bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]" title="NF3 Cleaning Log: BB Mode · Specific Gas · RSD는 해당 없음">
+                              CLN · 해당 없음
+                            </span>
                           ) : g === null ? (
                             <span className="px-1.5 rounded border border-[#FCD34D] text-[10.5px] font-bold bg-[#FEF3C7] text-[#92400E]" title="이 Log에는 이 설정 열이 없어 Step별 설정을 알 수 없습니다">
                               ⚠ Log에 열 없음
@@ -524,10 +529,16 @@ export const SequenceCheckPanel: React.FC<{
                                   <span className={`w-5 h-5 rounded-full ${info.dot} text-white text-[11px] font-bold flex items-center justify-center`}>{ki + 1}</span>
                                   <span className="text-[13px] font-bold text-[#0F172A]">{KIND_LABEL[kind]}</span>
                                   <VerdictBadge v={report.summary[kind]} />
-                                  <span className="text-[11px] text-[#334155] font-medium">{info.desc}</span>
+                                  <span className="text-[11px] text-[#334155] font-medium">
+                                    {report.isCleaning
+                                      ? kind === 'sequence'
+                                        ? 'NF3 Cleaning: Ar Ignition 순서 · NF3 Flow On(필수) · RPSC Power 상승 · RPSC Plasma 유지 · T/V · 끝 순서 (NF3 Off → RPSC On Set Off → RPSC Plasma Off, 허용 없음)'
+                                        : 'NF3 Cleaning Log에는 해당 없음'
+                                      : info.desc}
+                                  </span>
                                 </div>
                                 {groups.length === 0 ? (
-                                  <div className="px-3 py-2 text-[11px] text-[#64748B]">{info.none}</div>
+                                  <div className="px-3 py-2 text-[11px] text-[#64748B]">{report.isCleaning ? 'NF3 Cleaning Log: 해당 없음' : info.none}</div>
                                 ) : agg ? (
                                   <div className="p-2">
                                     <AggTable key={String(showLog)} kind={kind} groups={groups} showLog={showLog} />

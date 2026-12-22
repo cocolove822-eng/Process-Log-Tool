@@ -19,6 +19,7 @@ import {
   DepoStepCriteriaMap,
 } from '../types/pecvd';
 import { interpolateCTCL } from './ctclParser';
+import { applyCleaning, detectCleaningSteps } from './cleaning';
 
 export function normalizeCriteria(
   criteria?: DepoStepCriteriaMap | ('sih4' | 'rf' | 'ar' | 'h2')[] | null
@@ -269,6 +270,10 @@ export function detectAllDepoSteps(
 ): number[] {
   const rows = file.rows;
   if (!rows || rows.length === 0) return [3];
+
+  // NF3 Cleaning Log: NF3가 들어가는 Step(CLN1, CLN2 …)이 모두 Main Step
+  const clnSteps = detectCleaningSteps(file);
+  if (clnSteps.length > 0) return clnSteps;
 
   const criteria = normalizeCriteria(settings.depoStepCriteria);
 
@@ -1105,7 +1110,15 @@ export function analyzeLogFile(
 
   // 인위적인 Ramp 필터링 제거: Set의 98% 미만으로 떨어지는 불안정한 행도
   // RF 제너레이터의 실제 이상/드롭 현상이므로 있는 그대로 온전히 포착하여 Deviation 및 Warning/Alarm에 반영
-  const windowRows: RawLogRow[] = depoRows.filter(
+  // NF3 Cleaning Step: RF가 없으므로 실제 값 구간 = Step 시작 3초 후 ~ Step 끝, NF3 Set 켜진 행
+  const clnWin = detectCleaningSteps(file).includes(depoStep!)
+    ? depoRows.filter(r => r.stepAllTime >= 3 && (r.oxyNF3Set ?? 0) > 0)
+    : null;
+  if (clnWin && clnWin.length > 0) {
+    roundedWindowStart = Math.round(clnWin[0].stepAllTime * 10) / 10;
+    roundedWindowEnd = Math.round(clnWin[clnWin.length - 1].stepAllTime * 10) / 10;
+  }
+  const windowRows: RawLogRow[] = clnWin && clnWin.length > 0 ? clnWin : depoRows.filter(
     r => r.stepAllTime >= roundedWindowStart && r.stepAllTime <= roundedWindowEnd
   );
 
@@ -2701,8 +2714,9 @@ export function analyzeLogFileSteps(
     new Set([...allDetected, ...(file.manualDepoStep !== null && file.manualDepoStep !== undefined ? [file.manualDepoStep] : [])])
   ).sort((a, b) => a - b);
 
+  const clnSteps = detectCleaningSteps(file);
   return depoSteps.map((stepNum, sIdx) => {
-    return analyzeLogFile(
+    const res = analyzeLogFile(
       file,
       settings,
       ctclMatrix,
@@ -2712,5 +2726,7 @@ export function analyzeLogFileSteps(
       totalSteps,
       allRecipeDepoSteps
     );
+    // NF3 Cleaning Step: Set 값·실제 값을 Cleaning 기준으로 고침 (RF·Matcher는 '-')
+    return clnSteps.includes(stepNum) ? applyCleaning(res, file) : res;
   });
 }

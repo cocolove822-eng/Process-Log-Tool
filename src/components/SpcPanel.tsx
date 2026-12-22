@@ -14,6 +14,8 @@ import {
   SPC_METRICS,
   SPC_ALL_METRICS,
   SPC_EXTRA_METRICS,
+  SPC_CLN_METRICS,
+  SPC_CLN_DEFAULT,
   spcMetricLabel,
   SPC_MIN_POINTS,
   SPC_TIMING_SUBS,
@@ -353,15 +355,15 @@ const SideCard: React.FC<{ title: string; children: React.ReactNode; right?: Rea
 export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunIdx, onSelectRunIdx }) => {
   const { theme } = useTheme();
   // 기본 Parameter: RF Reflect Max · RF 도달 소요시간 · Load · Tune · Vdc · Depo. End SiH4 Off 시점
-  const [metricIds, setMetricIds] = useState<string[]>(['reflectMax', 'rfRamp', 'loadAvg', 'tuneAvg', 'dcBiasAvg', 't_end_depo_pyroSiH4']);
+  const [depoIds, setDepoIds] = useState<string[]>(['reflectMax', 'rfRamp', 'loadAvg', 'tuneAvg', 'dcBiasAvg', 't_end_depo_pyroSiH4']);
+  // NF3 Cleaning 묶음은 RPSC · NF3 항목이 기본 (선택은 따로 기억)
+  const [clnIds, setClnIds] = useState<string[]>(SPC_CLN_DEFAULT);
   const [groupKey, setGroupKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   // 그래프 배치: 한 행에 1·2·3개 (탭을 다녀와도 유지)
   const [cols, setCols] = useStoredState<1 | 2 | 3>('spc.cols3', 3);
   // 드롭다운으로 추가한 Parameter (목록에 함께 표시)
   const [addedIds, setAddedIds] = useStoredState<string[]>('spc.added', ['t_end_depo_pyroSiH4']);
-  const listMetrics = useMemo(() => [...SPC_METRICS, ...SPC_EXTRA_METRICS.filter(m => addedIds.includes(m.id))], [addedIds]);
-  const addable = SPC_EXTRA_METRICS.filter(m => !addedIds.includes(m.id));
   const addMetric = (id: string) => {
     if (!id) return;
     setAddedIds(prev => (prev.includes(id) ? prev : [...prev, id]));
@@ -379,6 +381,19 @@ export const SpcPanel: React.FC<SpcPanelProps> = ({ results, files, selectedRunI
   const defaultGroup = groups[0]?.key ?? '';
   const activeGroup = groupKey !== null && groups.some(g => g.key === groupKey) ? groupKey : defaultGroup;
   const runs = useMemo(() => allRuns.filter(r => r.groupKey === activeGroup), [allRuns, activeGroup]);
+  const isClnGroup = runs.length > 0 && runs.every(r => r.result.isCleaning);
+  const metricIds = isClnGroup ? clnIds : depoIds;
+  const setMetricIds = isClnGroup ? setClnIds : setDepoIds;
+  const CLN_BASE = ['tvPosAvg', 'x_tvPress', 'x_spacing'];
+  const listMetrics = useMemo(
+    () =>
+      isClnGroup
+        ? [...SPC_CLN_METRICS, ...SPC_ALL_METRICS.filter(m => CLN_BASE.includes(m.id)), ...SPC_EXTRA_METRICS.filter(m => addedIds.includes(m.id) && !CLN_BASE.includes(m.id) && m.group !== 'Timing')]
+        : [...SPC_METRICS, ...SPC_EXTRA_METRICS.filter(m => addedIds.includes(m.id))],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [addedIds, isClnGroup],
+  );
+  const addable = SPC_EXTRA_METRICS.filter(m => !addedIds.includes(m.id) && !(isClnGroup && CLN_BASE.includes(m.id)));
   // H/W 시점 항목: 선택한 대상 Recipe에서 값이 하나라도 있는 것(= 그 Recipe가 쓰는 Gas·동작)만 추가 목록에 표시
   const timingHas = useMemo(
     () => new Set(SPC_EXTRA_METRICS.filter(m => m.group === 'Timing' && runs.some(r => readMetric(m, r.result) !== null)).map(m => m.id)),

@@ -34,5 +34,9 @@ export const TINT_GAS_TH2 = TH2_BASE;
 export const TINT_HEAT_TH1 = `${TH1_BASE} bg-[#E0D6CB] shadow-[inset_0_3px_0_#8C7560]`;
 export const TINT_HEAT_TH2 = TH2_BASE;
 
+// RPSC (NF3 Cleaning 전용: RPSC Power · RPSC 전용 MFC) - 하늘색
+export const TINT_RPSC_TH1 = `${TH1_BASE} bg-[#CDE8F6] shadow-[inset_0_3px_0_#0284C7]`;
+export const TINT_RPSC_TH2 = TH2_BASE;
+
 // 단위 줄
 export const TINT_UNIT_TH = 'py-[1px] px-0.5 border border-slate-400 bg-[#F1F4F8] text-[#475569] font-semibold text-[10px] font-sans align-middle';

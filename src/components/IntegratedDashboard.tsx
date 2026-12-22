@@ -162,12 +162,12 @@ export const TABLE_TH_UNIT_CLASS =
 export {
   TINT_FIXED_TH1, TINT_FIXED_TH2, TINT_RF_TH1, TINT_RF_TH2, TINT_PRES_TH1, TINT_PRES_TH2,
   TINT_LIFT_TH1, TINT_LIFT_TH2, TINT_MATCHER_TH1, TINT_MATCHER_TH2, TINT_GAS_TH1, TINT_GAS_TH2,
-  TINT_HEAT_TH1, TINT_HEAT_TH2, TINT_UNIT_TH,
+  TINT_HEAT_TH1, TINT_HEAT_TH2, TINT_UNIT_TH, TINT_RPSC_TH1, TINT_RPSC_TH2,
 } from '../utils/tableTints';
 import {
   TINT_FIXED_TH1, TINT_FIXED_TH2, TINT_RF_TH1, TINT_RF_TH2, TINT_PRES_TH1, TINT_PRES_TH2,
   TINT_LIFT_TH1, TINT_LIFT_TH2, TINT_MATCHER_TH1, TINT_MATCHER_TH2, TINT_GAS_TH1, TINT_GAS_TH2,
-  TINT_HEAT_TH1, TINT_HEAT_TH2, TINT_UNIT_TH,
+  TINT_HEAT_TH1, TINT_HEAT_TH2, TINT_UNIT_TH, TINT_RPSC_TH1, TINT_RPSC_TH2,
 } from '../utils/tableTints';
 
 interface IntegratedDashboardProps {
@@ -721,6 +721,46 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
     );
   };
 
+  // NF3 Cleaning Run이 하나라도 있으면 NF3 · Oxy.Ar · RPSC 칸을 보여줌
+  const hasCln = results.some(r => r.isCleaning);
+  const clnGasN = hasCln ? 2 : 0;
+  /** Pressure Set 표시: Cleaning을 T/V 설정 없이 Full Open으로 진행하면 'Open' */
+  /**  - Pressure Set 없이 Position 제어(Hold 등)면 'Hold 35%'처럼 T/V 모드와 Position Set */
+  const presSetText = (r: AnalysisFileResult) => {
+    const ps = r.processData.tvPressureSet;
+    if (!r.isCleaning || !r.cln || (ps !== null && ps > 0)) return fmtInt(ps);
+    if (r.cln.tvFullOpen) return 'Open';
+    return r.cln.tvPosSet !== null ? `${r.cln.tvMode} ${fmtInt(r.cln.tvPosSet)}%` : r.cln.tvMode;
+  };
+
+  // Cleaning 실제 값 판정 (RPSC 칸)
+  //  - NF3 오차: 2% 초과 주의 · 5% 초과 경고
+  //  - Plasma On 비율: NF3가 흐르는 동안 95% 미만이면 주의 (Plasma 신호가 Log에 있을 때만)
+  //  - Power 배율: CLN RPSC Power ÷ Ignition RPSC Power, 2배 미만이면 주의 (CLN은 Ignition보다 훨씬 높은 Power)
+  const clnLevels = (r: AnalysisFileResult) => {
+    const c = r.cln;
+    const e = c?.nf3ErrPct;
+    return {
+      nf3: (e === null || e === undefined ? 'normal' : Math.abs(e) > 5 ? 'alarm' : Math.abs(e) > 2 ? 'warning' : 'normal') as 'normal' | 'warning' | 'alarm',
+      plasma: (c && c.plasmaLogged && c.plasmaOnPct !== null && c.plasmaOnPct < 95 ? 'warning' : 'normal') as 'normal' | 'warning' | 'alarm',
+      ratio: (c && c.powerRatio !== null && c.powerRatio < 2 ? 'warning' : 'normal') as 'normal' | 'warning' | 'alarm',
+    };
+  };
+  const clnMonVals = (r: AnalysisFileResult): string[] => {
+    const c = r.cln;
+    if (!r.isCleaning || !c) return ['-', '-', '-', '-', '-', '-', '-'];
+    return [
+      c.rpscFwdAvg !== null ? fmtInt(c.rpscFwdAvg) : '-',
+      c.rpscRefMax !== null ? fmt(c.rpscRefMax, 1) : '-',
+      c.plasmaOnPct !== null ? fmt(c.plasmaOnPct, 1) : '-',
+      c.powerRatio !== null ? `×${fmt(c.powerRatio, 1)}` : '-',
+      c.nf3Act !== null ? fmtInt(c.nf3Act) : '-',
+      c.nf3ErrPct !== null ? `${c.nf3ErrPct > 0 ? '+' : ''}${fmt(c.nf3ErrPct, 2)}` : '-',
+      c.oxyArAct !== null ? fmtInt(c.oxyArAct) : '-',
+    ];
+  };
+  const CLN_MON_HEADERS = ['RPSC: Power(W)', 'RPSC: Ref. Max(W)', 'RPSC: Plasma On(%)', 'RPSC: Ignition 대비(배)', 'NF3: 실제(sccm)', 'NF3: 오차(%)', 'Oxy.Ar: 실제(sccm)'];
+
   // Dynamic discovery of all unique heater zones across loaded files (strictly excluding TV1, TV2, RPSC)
   const allHeaterZones = useMemo(() => {
     // 띄어쓰기·대소문자만 다른 이름은 같은 Heater로 묶음 (예: 'Inner1' = 'Inner 1')
@@ -789,6 +829,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
     getAlias('pn2', 'PN2(sccm)'),
     getAlias('sih4', 'SiH4(sccm)'),
     getAlias('h2', 'H2(sccm)'),
+    ...(hasCln ? ['NF3(sccm)', 'Oxy.Ar(sccm)'] : []),
     ...displayedHeaterZones.map(z => `${z.name}(℃)`)
   ];
   const setRows = results.map(r => {
@@ -823,7 +864,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
       p.rfForwardSetValue !== null ? fmtInt(p.rfForwardSetValue) : '-',
       p.rfRampUp !== null ? fmt(p.rfRampUp, 1) : (p.rfRampValueUp !== null ? fmt(p.rfRampValueUp, 1) : '-'),
       p.rfRampDown !== null ? fmt(p.rfRampDown, 1) : '-',
-      fmtInt(p.tvPressureSet),
+      presSetText(r),
       fmtInt(p.liftSpacingSet),
       fmtInt(p.pyroN2OSet),
       fmtInt(p.pyroNH3Set),
@@ -831,6 +872,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
       fmtInt(p.pyroPN2Set),
       fmtInt(p.pyroSiH4Set),
       fmtInt(p.pyroH2Set),
+      ...(hasCln ? [fmtInt(p.oxyNF3Set), fmtInt(p.oxyArSet)] : []),
       ...heaterVals,
     ];
   });
@@ -849,7 +891,8 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
     `Average: ${getAlias('matcher_x', 'X')}(Ω)`,
     `Average: ${getAlias('matcher_vpp', 'Vpp')}(V)`,
     `Average: ${getAlias('matcher_irms', 'Irms')}(A)`,
-    `Average: ${getAlias('matcher_vdc', 'Vdc')}(V)`
+    `Average: ${getAlias('matcher_vdc', 'Vdc')}(V)`,
+    ...(hasCln ? CLN_MON_HEADERS : []),
   ];
 
   // Helper to dynamically resolve Matcher R and X with CTCL Matrix fallback
@@ -886,7 +929,8 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
       xVal !== null ? fmt(xVal, 2) : '-',
       m.matcherNoSignal ? '0' : (m.matcherVppAvg !== null ? fmtInt(m.matcherVppAvg) : '-'),
       m.matcherNoSignal ? '0' : (m.matcherIrmsAvg !== null ? fmtInt(m.matcherIrmsAvg) : '-'),
-      m.matcherNoSignal ? '0' : (m.matcherDCBiasAvg !== null ? fmt(m.matcherDCBiasAvg, 1) : '-')
+      m.matcherNoSignal ? '0' : (m.matcherDCBiasAvg !== null ? fmt(m.matcherDCBiasAvg, 1) : '-'),
+      ...(hasCln ? clnMonVals(r) : []),
     ];
   });
 
@@ -991,9 +1035,9 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                         <td style={getSelectedTdStyle(isSelected, false, false, TABLE_COL_RCP_STYLE)} className={TABLE_TD_RCP_CLASS} title={s.rcpName}>
                           <div className="flex items-center gap-1 justify-start text-left truncate px-0.5"><CompareBadge slot={slotOf(idx)} />
                             <span className="truncate">{displayRecipeName(s.rcpName)}</span>
-                            {isMulti && (
-                              <span className={`text-[9px] px-1 py-0.2 rounded ${theme.subRowBadge} font-mono font-medium shrink-0`}>
-                                Depo {r.subIndex}
+                            {(isMulti || r.isCleaning) && (
+                              <span className={`text-[9px] px-1 py-0.2 rounded ${r.isCleaning ? 'bg-[#E0F2FE] text-[#0369A1] border border-[#BAE6FD]' : theme.subRowBadge} font-mono font-medium shrink-0`}>
+                                {r.isCleaning ? r.depoStepName || 'CLN' : `Depo ${r.subIndex}`}
                               </span>
                             )}
                             {bbBadge && (
@@ -1031,6 +1075,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
     `${getAlias('nh3', 'NH3')} Min(sccm)`, `${getAlias('nh3', 'NH3')} ΔMin(%)`, `${getAlias('nh3', 'NH3')} Max(sccm)`, `${getAlias('nh3', 'NH3')} ΔMax(%)`,
     `${getAlias('pn2', 'PN2')} Min(sccm)`, `${getAlias('pn2', 'PN2')} ΔMin(%)`, `${getAlias('pn2', 'PN2')} Max(sccm)`, `${getAlias('pn2', 'PN2')} ΔMax(%)`,
     `${getAlias('h2', 'H2')} Min(sccm)`, `${getAlias('h2', 'H2')} ΔMin(%)`, `${getAlias('h2', 'H2')} Max(sccm)`, `${getAlias('h2', 'H2')} ΔMax(%)`,
+    ...(hasCln ? ['NF3 Min(sccm)', 'NF3 ΔMin(%)', 'NF3 Max(sccm)', 'NF3 ΔMax(%)', 'Oxy.Ar Min(sccm)', 'Oxy.Ar ΔMin(%)', 'Oxy.Ar Max(sccm)', 'Oxy.Ar ΔMax(%)'] : []),
     ...monDisplayedHeaterZones.flatMap(z => [
       `${z.name} Min(℃)`, `${z.name} ΔMin(℃)`, `${z.name} Max(℃)`, `${z.name} ΔMax(℃)`
     ])
@@ -1052,6 +1097,11 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
       fmtInt(d.pyroNH3.min), fmtPct(d.pyroNH3.minDevPct), fmtInt(d.pyroNH3.max), fmtPct(d.pyroNH3.maxDevPct),
       fmtInt(d.pyroPN2.min), fmtPct(d.pyroPN2.minDevPct), fmtInt(d.pyroPN2.max), fmtPct(d.pyroPN2.maxDevPct),
       fmtInt(d.pyroH2.min), fmtPct(d.pyroH2.minDevPct), fmtInt(d.pyroH2.max), fmtPct(d.pyroH2.maxDevPct),
+      ...(hasCln
+        ? r.isCleaning
+          ? [fmtInt(d.oxyNF3.min), fmtPct(d.oxyNF3.minDevPct), fmtInt(d.oxyNF3.max), fmtPct(d.oxyNF3.maxDevPct), fmtInt(d.oxyAr.min), fmtPct(d.oxyAr.minDevPct), fmtInt(d.oxyAr.max), fmtPct(d.oxyAr.maxDevPct)]
+          : ['-', '-', '-', '-', '-', '-', '-', '-']
+        : []),
       ...monDisplayedHeaterZones.flatMap(zone => {
         const stat: DeviationStat =
           heaterVal(d.dynamicHeaterDevs, zone) ??
@@ -1187,8 +1237,8 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
 
               {/* Depo Step 판정 조건 2-State 토글 선택 (한줄 배치: SiH4 Gas, RF Power) */}
               <div className="flex items-center gap-1.5 flex-nowrap">
-                <span className="text-[11px] font-semibold text-[#6B7684] dark:text-[#94A3B8] whitespace-nowrap">
-                  Depo 판정:
+                <span className="text-[11px] font-semibold text-[#6B7684] dark:text-[#94A3B8] whitespace-nowrap" title="공정 Log: 아래 조건으로 Depo Step을 찾음 · NF3 Cleaning Log: NF3가 들어가는 Step(CLN1, CLN2 …)이 자동으로 Main Step">
+                  Main Step 판정:
                 </span>
                 {(
                   [
@@ -1294,9 +1344,9 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   <col style={TABLE_COL_RCP_STYLE} />
                   <col style={TABLE_COL_STEP_STYLE} />
                   <col style={TABLE_COL_DATE_STYLE} />
-                  {/* 나머지 파라미터 열 균등 분할 (14개 파라미터 열 + 동적 히터 열) */}
-                  {Array.from({ length: 14 + displayedHeaterZones.length }).map((_, i) => (
-                    <col key={i} style={{ width: `${100 / (14 + displayedHeaterZones.length)}%`, minWidth: '48px' }} />
+                  {/* 나머지 파라미터 열 균등 분할 (14개 파라미터 열 + Cleaning Gas 열 + 동적 히터 열) */}
+                  {Array.from({ length: 14 + clnGasN + displayedHeaterZones.length }).map((_, i) => (
+                    <col key={i} style={{ width: `${100 / (14 + clnGasN + displayedHeaterZones.length)}%`, minWidth: '48px' }} />
                   ))}
                 </colgroup>
                 <thead className={`sticky top-0 z-30 border-b border-slate-400 text-[11px] font-bold font-sans`}>
@@ -1340,7 +1390,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     </th>
 
                     {/* Gas MFC (6 cols) - Amber/Sand 3% */}
-                    <th colSpan={6} className={TINT_GAS_TH1}>
+                    <th colSpan={6 + clnGasN} className={TINT_GAS_TH1}>
                       Gas MFC
                     </th>
 
@@ -1388,6 +1438,12 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     <th className={TINT_GAS_TH2}>{getAlias('pn2', 'PN2')}</th>
                     <th className={TINT_GAS_TH2}>{getAlias('sih4', 'SiH4')}</th>
                     <th className={TINT_GAS_TH2}>{getAlias('h2', 'H2')}</th>
+                    {hasCln && (
+                      <>
+                        <th className={TINT_GAS_TH2} title="Cleaning Gas (Oxy.NF3)">NF3</th>
+                        <th className={TINT_GAS_TH2} title="RPSC 쪽 Ar (Oxy.Ar) · Ignition·Cleaning에 사용">Oxy.Ar</th>
+                      </>
+                    )}
 
                     {/* Heaters Sub-headers (동적 히터 명칭) */}
                     {displayedHeaterZones.map(zone => (
@@ -1426,6 +1482,12 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     <th className={TINT_UNIT_TH}>(sccm)</th>
                     <th className={TINT_UNIT_TH}>(sccm)</th>
                     <th className={TINT_UNIT_TH}>(sccm)</th>
+                    {hasCln && (
+                      <>
+                        <th className={TINT_UNIT_TH}>(sccm)</th>
+                        <th className={TINT_UNIT_TH}>(sccm)</th>
+                      </>
+                    )}
 
                     {/* Heaters Units */}
                     {displayedHeaterZones.map(zone => (
@@ -1464,9 +1526,14 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                         <td style={getSelectedTdStyle(isSelected, false, false, TABLE_COL_RCP_STYLE)} className={TABLE_TD_RCP_CLASS} title={p.rcpName}>
                           <div className="flex items-center gap-1 justify-start text-left truncate px-0.5"><CompareBadge slot={slotOf(idx)} />
                             <span className="truncate">{displayRecipeName(p.rcpName)}</span>
+                            {r.isCleaning && !isMulti && (
+                              <span className="text-[9px] px-1 py-0.2 rounded bg-[#E0F2FE] text-[#0369A1] border border-[#BAE6FD] font-mono font-bold shrink-0" title="NF3 Cleaning Step">
+                                {r.depoStepName || 'CLN'}
+                              </span>
+                            )}
                             {isMulti && (
                               <span className={`text-[9px] px-1 py-0.2 rounded ${theme.subRowBadge} font-mono font-medium shrink-0`}>
-                                {criteria.sih4 === 'exclude' ? (r.depoStepName && !r.depoStepName.startsWith('Step ') ? r.depoStepName : `Step ${p.step}`) : `Depo ${r.subIndex}`}
+                                {r.isCleaning ? (r.depoStepName || `CLN ${r.subIndex}`) : criteria.sih4 === 'exclude' ? (r.depoStepName && !r.depoStepName.startsWith('Step ') ? r.depoStepName : `Step ${p.step}`) : `Depo ${r.subIndex}`}
                               </span>
                             )}
                           </div>
@@ -1492,7 +1559,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                         <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`}>{p.rfRampUp !== null ? fmt(p.rfRampUp, 1) : (p.rfRampValueUp !== null ? fmt(p.rfRampValueUp, 1) : '-')}</td>
                         <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`}>{p.rfRampDown !== null ? fmt(p.rfRampDown, 1) : '-'}</td>
                         {/* Pressure & Spacing */}
-                        <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`}>{fmtInt(p.tvPressureSet)}</td>
+                        <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`} title={r.isCleaning && r.cln ? (r.cln.tvFullOpen ? 'T/V Pressure·Position 설정 없이 Full Open으로 Cleaning 진행' : `Pressure Set 없음 · T/V ${r.cln.tvMode} (Position Set ${r.cln.tvPosSet ?? '-'}%)`) : undefined}>{presSetText(r)}</td>
                         <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`}>{fmtInt(p.liftSpacingSet)}</td>
                         {/* Gas MFC 6종 */}
                         <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`}>{fmtInt(p.pyroN2OSet)}</td>
@@ -1501,6 +1568,12 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                         <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`}>{fmtInt(p.pyroPN2Set)}</td>
                         <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`}>{fmtInt(p.pyroSiH4Set)}</td>
                         <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`}>{fmtInt(p.pyroH2Set)}</td>
+                        {hasCln && (
+                          <>
+                            <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`}>{r.isCleaning ? fmtInt(p.oxyNF3Set) : '-'}</td>
+                            <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`}>{r.isCleaning ? fmtInt(p.oxyArSet) : '-'}</td>
+                          </>
+                        )}
                         {/* Heaters (방안 A: 동적 히터 반응형 확장 렌더링) */}
                         {displayedHeaterZones.map((zone, zIdx) => {
                           const isLast = zIdx === displayedHeaterZones.length - 1;
@@ -1583,9 +1656,9 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
               <colgroup>
                 <col style={TABLE_COL_NO_STYLE} />
                 <col style={TABLE_COL_RCP_STYLE} />
-                {/* 나머지 11개 열 전부 균등 분할 */}
-                {Array.from({ length: 11 }).map((_, i) => (
-                  <col key={i} style={{ width: `${100 / 11}%`, minWidth: '56px' }} />
+                {/* 나머지 11개 열(+ Cleaning RPSC 7개 열) 전부 균등 분할 */}
+                {Array.from({ length: 11 + (hasCln ? 7 : 0) }).map((_, i) => (
+                  <col key={i} style={{ width: `${100 / (11 + (hasCln ? 7 : 0))}%`, minWidth: '56px' }} />
                 ))}
               </colgroup>
               <thead className={`sticky top-0 z-30 border-b border-slate-400 text-[11px] font-bold font-sans`}>
@@ -1594,9 +1667,11 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   <th colSpan={2} style={{ width: '185px' }} className={TINT_FIXED_TH1}>
                     기본 정보
                   </th>
-                  <th colSpan={11} className={TINT_FIXED_TH1}>
+                  <th colSpan={11 + (hasCln ? 7 : 0)} className={TINT_FIXED_TH1}>
                     <div className="text-[11px] font-bold font-sans tracking-tight text-[#0F172A]">공정 중 실제 값</div>
-                    <div className="text-[10px] text-[#475569] font-medium font-sans tracking-tight">Depo Step (RF Stable Time 후 ~ RF Ramp Down 전)</div>
+                    <div className="text-[10px] text-[#475569] font-medium font-sans tracking-tight">
+                      Depo Step (RF Stable Time 후 ~ RF Ramp Down 전){hasCln && ' · CLN Step (Step 시작 3초 후 ~ Step 끝, NF3 Flow 구간)'}
+                    </div>
                   </th>
                 </tr>
 
@@ -1619,6 +1694,16 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   </th>
                   {/* Matcher 7 (Blue 3%) */}
                   <th colSpan={7} className={TINT_MATCHER_TH1}>Matcher</th>
+                  {hasCln && (
+                    <>
+                      <th colSpan={4} className={TINT_RPSC_TH1} title="RPSC (Remote Plasma Source) · NF3 Cleaning 전용">RPSC</th>
+                      <th colSpan={2} className={TINT_RPSC_TH1} title="RPSC 전용 MFC (Oxy.NF3)">NF3</th>
+                      <th rowSpan={2} className={TINT_RPSC_TH1} title="RPSC 전용 MFC (Oxy.Ar)">
+                        <div>Oxy.Ar</div>
+                        <div className="text-[10px] font-semibold">실제</div>
+                      </th>
+                    </>
+                  )}
                 </tr>
 
                 {/* Tier 2 Header: Matcher Sub-headers */}
@@ -1634,6 +1719,19 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   <th className={TINT_MATCHER_TH2}>{getAlias('matcher_vpp', 'Vpp')}</th>
                   <th className={TINT_MATCHER_TH2}>{getAlias('matcher_irms', 'Irms')}</th>
                   <th className={TINT_MATCHER_TH2}>{getAlias('matcher_vdc', 'Vdc')}</th>
+                  {hasCln && (
+                    <>
+                      <th className={TINT_RPSC_TH2} title="CLN 구간 RPSC Forward 평균">Power</th>
+                      <th className={TINT_RPSC_TH2} title="CLN 구간 RPSC Reflect 최대">Ref. Max</th>
+                      <th className={TINT_RPSC_TH2} title="NF3가 흐르는 동안 RPSC Plasma ON이 켜져 있던 비율 · 95% 미만이면 주의">Plasma On</th>
+                      <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN RPSC Power ÷ Ar Ignition RPSC Power · 2배 미만이면 주의">
+                        <div>Ignition</div>
+                        <div>대비</div>
+                      </th>
+                      <th className={TINT_RPSC_TH2}>실제</th>
+                      <th className={TINT_RPSC_TH2} title="(실제 − Set) ÷ Set · 2% 초과 주의, 5% 초과 경고">오차</th>
+                    </>
+                  )}
                 </tr>
 
                 {/* Tier 3 Header with Units */}
@@ -1653,6 +1751,17 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   <th className={TINT_UNIT_TH}>(V)</th>
                   <th className={TINT_UNIT_TH}>(A)</th>
                   <th className={TINT_UNIT_TH}>(V)</th>
+                  {hasCln && (
+                    <>
+                      <th className={TINT_UNIT_TH}>(W)</th>
+                      <th className={TINT_UNIT_TH}>(W)</th>
+                      <th className={TINT_UNIT_TH}>(%)</th>
+                      <th className={TINT_UNIT_TH}>(배)</th>
+                      <th className={TINT_UNIT_TH}>(sccm)</th>
+                      <th className={TINT_UNIT_TH}>(%)</th>
+                      <th className={TINT_UNIT_TH}>(sccm)</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody className={`font-sans tabular-nums text-[11px] ${theme.tableCellTextColor}`}>
@@ -1686,9 +1795,9 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       <td style={getSelectedTdStyle(isSelected, false, false, TABLE_COL_RCP_STYLE)} className={TABLE_TD_RCP_CLASS} title={m.rcpName}>
                         <div className="flex items-center gap-1 justify-start text-left truncate px-0.5"><CompareBadge slot={slotOf(idx)} />
                           <span className="truncate">{displayRecipeName(m.rcpName)}</span>
-                          {isMulti && (
-                            <span className={`text-[9px] px-1 py-0.2 rounded ${theme.subRowBadge} font-mono font-medium shrink-0`}>
-                              Depo {r.subIndex}
+                          {(isMulti || r.isCleaning) && (
+                            <span className={`text-[9px] px-1 py-0.2 rounded ${r.isCleaning ? 'bg-[#E0F2FE] text-[#0369A1] border border-[#BAE6FD]' : theme.subRowBadge} font-mono font-medium shrink-0`}>
+                              {r.isCleaning ? r.depoStepName || 'CLN' : `Depo ${r.subIndex}`}
                             </span>
                           )}
                         </div>
@@ -1749,7 +1858,26 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       })()}
                       <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} text-center align-middle font-sans tabular-nums text-[11px] font-bold text-slate-900`}>{m.matcherNoSignal ? '0' : (m.matcherVppAvg !== null ? fmtInt(m.matcherVppAvg) : '-')}</td>
                       <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} text-center align-middle font-sans tabular-nums text-[11px] font-bold text-slate-900`}>{m.matcherNoSignal ? '0' : (m.matcherIrmsAvg !== null ? fmtInt(m.matcherIrmsAvg) : '-')}</td>
-                      <td style={getSelectedTdStyle(isSelected, false, true)} className={`py-1 px-0.5 border ${theme.tableCellBorder} text-center align-middle font-sans tabular-nums text-[11px] font-bold text-slate-900`}>{m.matcherNoSignal ? '0' : (m.matcherDCBiasAvg !== null ? fmt(m.matcherDCBiasAvg, 1) : '-')}</td>
+                      <td style={getSelectedTdStyle(isSelected, false, !hasCln)} className={`py-1 px-0.5 border ${theme.tableCellBorder} text-center align-middle font-sans tabular-nums text-[11px] font-bold text-slate-900`}>{m.matcherNoSignal ? '0' : (m.matcherDCBiasAvg !== null ? fmt(m.matcherDCBiasAvg, 1) : '-')}</td>
+                      {hasCln && (() => {
+                        const v = clnMonVals(r);
+                        const lv = clnLevels(r);
+                        const levels: ('normal' | 'warning' | 'alarm')[] = ['normal', 'normal', lv.plasma, lv.ratio, 'normal', lv.nf3, 'normal'];
+                        const tips = [
+                          r.cln && !r.cln.rpscLogged ? 'Log에 RPSC Forward 값이 없음' : undefined,
+                          undefined,
+                          r.cln && !r.cln.plasmaLogged ? 'Log에 RPSC Plasma ON 신호가 없음' : undefined,
+                          r.cln?.ignPowerAvg ? `Ignition(${r.cln.ignStepName || `Step ${r.cln.ignStep}`}) RPSC Power ${fmtInt(r.cln.ignPowerAvg)} W → CLN ${fmtInt(r.cln.rpscFwdAvg ?? 0)} W` : undefined,
+                          r.cln?.nf3Set ? `NF3 Set ${fmtInt(r.cln.nf3Set)} sccm` : undefined,
+                          undefined,
+                          r.cln?.oxyArSet !== null && r.cln?.oxyArSet !== undefined ? `Oxy.Ar Set ${fmtInt(r.cln.oxyArSet)} sccm` : undefined,
+                        ];
+                        return v.map((val, k) => (
+                          <td key={k} style={getSelectedTdStyle(isSelected, false, k === v.length - 1)} className={`py-1 px-0.5 border ${theme.tableCellBorder} text-center align-middle font-sans tabular-nums text-[11px] font-bold text-slate-900`} title={tips[k]} data-cln-mon={k}>
+                            {renderAlarmSpan(val, levels[k])}
+                          </td>
+                        ));
+                      })()}
                     </tr>
                   );
                 })}
@@ -1869,9 +1997,9 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   const remCount =
                     (activeDevTab === 'rfMatcher' ? 13 : 0) +
                     (activeDevTab === 'presLift' ? 11 : 0) +
-                    (activeDevTab === 'gas' ? 24 : 0) +
+                    (activeDevTab === 'gas' ? 24 + clnGasN * 4 : 0) +
                     (activeDevTab === 'heater' ? heaterColCount : 0) +
-                    (activeDevTab === 'all' ? 48 + heaterColCount : 0);
+                    (activeDevTab === 'all' ? 48 + clnGasN * 4 + heaterColCount : 0);
                   return Array.from({ length: remCount }).map((_, i) => (
                     <col key={i} style={{ width: `${100 / remCount}%`, minWidth: '44px' }} />
                   ));
@@ -1915,6 +2043,12 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       <th colSpan={4} className={TINT_GAS_TH1}>{getAlias('nh3', 'NH3')}</th>
                       <th colSpan={4} className={TINT_GAS_TH1}>{getAlias('pn2', 'PN2')}</th>
                       <th colSpan={4} className={TINT_GAS_TH1}>{getAlias('h2', 'H2')}</th>
+                      {hasCln && (
+                        <>
+                          <th colSpan={4} className={TINT_RPSC_TH1} title="RPSC 전용 MFC (Oxy.NF3) · CLN Step만">NF3</th>
+                          <th colSpan={4} className={TINT_RPSC_TH1} title="RPSC 전용 MFC (Oxy.Ar) · CLN Step만">Oxy.Ar</th>
+                        </>
+                      )}
                     </>
                   )}
 
@@ -2024,6 +2158,13 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       <th className={TINT_GAS_TH2}>ΔMin</th>
                       <th className={TINT_GAS_TH2}>Max</th>
                       <th className={TINT_GAS_TH2}>ΔMax</th>
+                    {hasCln && (
+                        <>
+                          {['Min', 'ΔMin', 'Max', 'ΔMax', 'Min', 'ΔMin', 'Max', 'ΔMax'].map((h, hi) => (
+                            <th key={hi} className={TINT_RPSC_TH2}>{h}</th>
+                          ))}
+                        </>
+                      )}
                     </>
                   )}
 
@@ -2123,6 +2264,13 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       <th className={TINT_UNIT_TH}>(%)</th>
                       <th className={TINT_UNIT_TH}>(sccm)</th>
                       <th className={TINT_UNIT_TH}>(%)</th>
+                    {hasCln && (
+                        <>
+                          {['(sccm)', '(%)', '(sccm)', '(%)', '(sccm)', '(%)', '(sccm)', '(%)'].map((h, hi) => (
+                            <th key={hi} className={TINT_UNIT_TH}>{h}</th>
+                          ))}
+                        </>
+                      )}
                     </>
                   )}
 
@@ -2171,9 +2319,9 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       <td style={getSelectedTdStyle(isSelected, false, false, TABLE_COL_RCP_STYLE)} className={TABLE_TD_RCP_CLASS} title={d.rcpName}>
                         <div className="flex items-center gap-1 justify-start text-left truncate px-0.5"><CompareBadge slot={slotOf(idx)} />
                           <span className="truncate">{displayRecipeName(d.rcpName)}</span>
-                          {isMulti && (
-                            <span className={`text-[9px] px-1 py-0.2 rounded ${theme.subRowBadge} font-mono font-medium shrink-0`}>
-                              Depo {r.subIndex}
+                          {(isMulti || r.isCleaning) && (
+                            <span className={`text-[9px] px-1 py-0.2 rounded ${r.isCleaning ? 'bg-[#E0F2FE] text-[#0369A1] border border-[#BAE6FD]' : theme.subRowBadge} font-mono font-medium shrink-0`}>
+                              {r.isCleaning ? r.depoStepName || 'CLN' : `Depo ${r.subIndex}`}
                             </span>
                           )}
                         </div>
@@ -2264,7 +2412,16 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                           <td style={getSelectedTdStyle(isSelected)} className={`${TD_DEV_BOLD} ${theme.tableCellBorder}`}>{fmtInt(d.pyroH2.min)}</td>
                           <td style={getSelectedTdStyle(isSelected)} className={`${TD_DEV_NORMAL} ${theme.tableCellBorder}`}>{renderDevCell(d.pyroH2, 'min')}</td>
                           <td style={getSelectedTdStyle(isSelected)} className={`${TD_DEV_BOLD} ${theme.tableCellBorder}`}>{fmtInt(d.pyroH2.max)}</td>
-                          <td style={getSelectedTdStyle(isSelected, false, activeDevTab === 'gas')} className={`${TD_DEV_NORMAL} ${theme.tableCellBorder}`}>{renderDevCell(d.pyroH2, 'max')}</td>
+                          <td style={getSelectedTdStyle(isSelected, false, activeDevTab === 'gas' && !hasCln)} className={`${TD_DEV_NORMAL} ${theme.tableCellBorder}`}>{renderDevCell(d.pyroH2, 'max')}</td>
+                          {/* NF3 · Oxy.Ar (RPSC 전용 MFC, CLN Step만) */}
+                          {hasCln && ([d.oxyNF3, d.oxyAr] as DeviationStat[]).map((st, gi) => (
+                            <React.Fragment key={gi}>
+                              <td style={getSelectedTdStyle(isSelected)} className={`${TD_DEV_BOLD} ${theme.tableCellBorder}`}>{r.isCleaning ? fmtInt(st.min) : '-'}</td>
+                              <td style={getSelectedTdStyle(isSelected)} className={`${TD_DEV_NORMAL} ${theme.tableCellBorder}`}>{r.isCleaning ? renderDevCell(st, 'min') : '-'}</td>
+                              <td style={getSelectedTdStyle(isSelected)} className={`${TD_DEV_BOLD} ${theme.tableCellBorder}`}>{r.isCleaning ? fmtInt(st.max) : '-'}</td>
+                              <td style={getSelectedTdStyle(isSelected, false, activeDevTab === 'gas' && gi === 1)} className={`${TD_DEV_NORMAL} ${theme.tableCellBorder}`}>{r.isCleaning ? renderDevCell(st, 'max') : '-'}</td>
+                            </React.Fragment>
+                          ))}
                         </>
                       )}
 
@@ -2756,9 +2913,9 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       <td style={getSelectedTdStyle(isSelected, false, false, TABLE_COL_RCP_STYLE)} className={TABLE_TD_RCP_CLASS} title={d.rcpName}>
                         <div className="flex items-center gap-1 justify-start text-left truncate px-0.5"><CompareBadge slot={slotOf(idx)} />
                           <span className="truncate">{displayRecipeName(d.rcpName)}</span>
-                          {isMulti && (
-                            <span className={`text-[9px] px-1 py-0.2 rounded ${theme.subRowBadge} font-mono font-medium shrink-0`}>
-                              Depo {r.subIndex}
+                          {(isMulti || r.isCleaning) && (
+                            <span className={`text-[9px] px-1 py-0.2 rounded ${r.isCleaning ? 'bg-[#E0F2FE] text-[#0369A1] border border-[#BAE6FD]' : theme.subRowBadge} font-mono font-medium shrink-0`}>
+                              {r.isCleaning ? r.depoStepName || 'CLN' : `Depo ${r.subIndex}`}
                             </span>
                           )}
                         </div>
