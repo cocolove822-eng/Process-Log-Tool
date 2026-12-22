@@ -739,9 +739,8 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
   // Cleaning 실제 값 (RPSC · Gas 유량 평균) — 판정은 Sequence에서
   const clnMonVals = (r: AnalysisFileResult): string[] => {
     const c = r.cln;
-    if (!r.isCleaning || !c) return ['-', '-', '-', '-', '-', '-'];
+    if (!r.isCleaning || !c) return ['-', '-', '-', '-', '-'];
     return [
-      c.rpscFwdAvg !== null ? fmtInt(c.rpscFwdAvg) : '-',
       c.rpscFwdMax !== null ? fmtInt(c.rpscFwdMax) : '-',
       c.rpscRefMax !== null ? fmt(c.rpscRefMax, 1) : '-',
       c.ignPowerAvg !== null ? fmtInt(c.ignPowerAvg) : '-',
@@ -749,8 +748,8 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
       c.oxyArAct !== null ? fmtInt(c.oxyArAct) : '-',
     ];
   };
-  const CLN_MON_HEADERS = ['RPSC Power(W)', 'Max Power(W)', 'Ref. Power Max(W)', 'IGN Power(W)', 'Gas 유량(평균): NF3(sccm)', 'Gas 유량(평균): Oxy.Ar(sccm)'];
-  const CLN_MON_N = 6;
+  const CLN_MON_HEADERS = ['RPSC Power: Max FWD(W)', 'RPSC Power: Max Ref.(W)', 'RPSC Power: IGN.(W)', 'Gas 유량(Avg.): Oxy.NF3(sccm)', 'Gas 유량(Avg.): Oxy.Ar(sccm)'];
+  const CLN_MON_N = 5;
 
   // Dynamic discovery of all unique heater zones across loaded files (strictly excluding TV1, TV2, RPSC)
   const allHeaterZones = useMemo(() => {
@@ -1689,8 +1688,8 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   <th colSpan={7} className={TINT_MATCHER_TH1}>Matcher</th>
                   {hasCln && (
                     <>
-                      <th colSpan={4} className={TINT_RPSC_TH1} title="RPSC (Remote Plasma Source) · NF3 Cleaning 전용">RPSC</th>
-                      <th colSpan={2} className={TINT_RPSC_TH1} title="RPSC 전용 MFC · CLN 구간 평균">Gas 유량(평균)</th>
+                      <th colSpan={3} className={TINT_RPSC_TH1} title="RPSC (Remote Plasma Source) · NF3 Cleaning 전용">RPSC Power</th>
+                      <th colSpan={2} className={TINT_RPSC_TH1} title="RPSC 전용 MFC · CLN 구간 평균">Gas 유량 (Avg.)</th>
                     </>
                   )}
                 </tr>
@@ -1710,11 +1709,10 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   <th className={TINT_MATCHER_TH2}>{getAlias('matcher_vdc', 'Vdc')}</th>
                   {hasCln && (
                     <>
-                      <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN 구간 RPSC Forward 평균"><div>RPSC</div><div>Power</div></th>
-                      <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN 구간 RPSC Forward 최대"><div>Max</div><div>Power</div></th>
-                      <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN 구간 RPSC Reflect 최대"><div>Ref.</div><div>Power</div></th>
-                      <th className={TINT_RPSC_TH2} title="Ar Ignition 구간 RPSC Forward 평균">IGN Power</th>
-                      <th className={TINT_RPSC_TH2} title="Oxy.NF3 실제 평균">NF3</th>
+                      <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN 구간 RPSC Forward 최대"><div>Max</div><div>FWD</div></th>
+                      <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN 구간 RPSC Reflect 최대"><div>Max</div><div>Ref.</div></th>
+                      <th className={TINT_RPSC_TH2} title="Ar Ignition 구간 RPSC Forward 평균">IGN.</th>
+                      <th className={TINT_RPSC_TH2} title="Oxy.NF3 실제 평균">Oxy.NF3</th>
                       <th className={TINT_RPSC_TH2} title="Oxy.Ar 실제 평균">Oxy.Ar</th>
                     </>
                   )}
@@ -1739,7 +1737,6 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   <th className={TINT_UNIT_TH}>(V)</th>
                   {hasCln && (
                     <>
-                      <th className={TINT_UNIT_TH}>(W)</th>
                       <th className={TINT_UNIT_TH}>(W)</th>
                       <th className={TINT_UNIT_TH}>(W)</th>
                       <th className={TINT_UNIT_TH}>(W)</th>
@@ -1848,7 +1845,6 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                         const v = clnMonVals(r);
                         const c = r.cln;
                         const tips = [
-                          c && !c.rpscLogged ? 'Log에 RPSC Forward 값이 없음' : 'CLN 구간 RPSC Forward 평균',
                           c && !c.rpscLogged ? 'Log에 RPSC Forward 값이 없음' : 'CLN 구간 RPSC Forward 최대',
                           c && !c.rpscLogged ? 'Log에 RPSC 값이 없음' : 'CLN 구간 RPSC Reflect 최대',
                           c?.ignPowerAvg ? `Ignition(${c.ignStepName || `Step ${c.ignStep}`}) RPSC Forward 평균${c.powerRatio !== null ? ` · CLN은 ×${fmt(c.powerRatio, 1)}` : ''}` : undefined,
