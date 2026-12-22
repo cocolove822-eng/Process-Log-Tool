@@ -417,10 +417,9 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     if (!epd || !epd.diff.length) return null;
     let lo = 0;
     let hi = 0;
-    // 처음 급상승 구간은 빼고 (Base의 60% 이후) 범위를 잡아 0 근처를 잘 보이게 · 넘치는 선은 위로 잘림
-    const from = epd.startX + epd.params.base * 0.6;
-    epd.diff.forEach(([t, v]) => {
-      if (t < x0 || t > x1 || t < from) return;
+    // 보이는 시간 구간의 모든 값(실선 + 앞 참고 점선)이 잘리지 않게 · 휠로 확대하면 그 구간에 맞춰 다시 잡힘
+    [...epd.diff, ...(epd.lead ?? [])].forEach(([t, v]) => {
+      if (t < x0 || t > x1) return;
       if (v < lo) lo = v;
       if (v > hi) hi = v;
     });
