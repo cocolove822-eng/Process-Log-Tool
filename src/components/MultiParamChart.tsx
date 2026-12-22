@@ -34,7 +34,7 @@ export interface EpdOverlay {
   stepName: string;
   smooth: [number, number][];
   diff: [number, number][];
-  /** 앞 구간 참고선 (점선) */
+  /** 앞 구간 (모인 데이터만으로 계산한 기울기) */
   lead?: [number, number][];
   /** EPD · EPD + Over Etch (그래프 x) */
   epdX: number | null;
@@ -124,7 +124,6 @@ const C_EPD = '#059669';
 const C_OE = '#EA580C';
 const PLOT_BG = '#EDF0F4';
 const C_DIFF = '#7C3AED';
-const C_SMOOTH = '#0F172A';
 
 export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series, axes, steps, showSteps, stepColors, timeLabel, selectMode = false, range: rangeProp, onRangeChange }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -284,20 +283,6 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     g.beginPath();
     g.rect(PAD_L, PAD_T, plotW, plotH);
     g.clip();
-    // EPD: Pressure Smooth (T/V Pressure와 같은 축, 검은 점선)
-    if (epd) {
-      const pres = series.find(s => s.id === 'tvPressure');
-      const ax = pres ? (pres.side === 'L' ? axL : axR) : null;
-      if (ax && epd.smooth.length) {
-        g.strokeStyle = C_SMOOTH;
-        g.lineWidth = 1.3;
-        g.setLineDash([5, 3]);
-        g.beginPath();
-        epd.smooth.forEach(([t, v], i) => (i ? g.lineTo(xOf(t), yOf(v, ax)) : g.moveTo(xOf(t), yOf(v, ax))));
-        g.stroke();
-        g.setLineDash([]);
-      }
-    }
     series.forEach(s => {
       const ax = s.side === 'L' ? axL : axR;
       if (!ax || s.points.length === 0) return;
@@ -417,7 +402,7 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     if (!epd || !epd.diff.length) return null;
     let lo = 0;
     let hi = 0;
-    // 보이는 시간 구간의 모든 값(실선 + 앞 참고 점선)이 잘리지 않게 · 휠로 확대하면 그 구간에 맞춰 다시 잡힘
+    // 보이는 시간 구간의 모든 값(앞 구간 포함)이 잘리지 않게 · 휠로 확대하면 그 구간에 맞춰 다시 잡힘
     [...epd.diff, ...(epd.lead ?? [])].forEach(([t, v]) => {
       if (t < x0 || t > x1) return;
       if (v < lo) lo = v;
@@ -472,12 +457,11 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     g.beginPath();
     g.rect(PAD_L, D_PAD_T, plotW, ph);
     g.clip();
-    // 앞 구간 참고선 (옅은 점선, 축을 넘으면 위·아래 테두리에 붙여 그림)
+    // 앞 구간 (모인 데이터만으로 계산, 실선과 같은 보라 실선)
     if (epd.lead && epd.lead.length > 1) {
       const yc = (v: number) => Math.max(D_PAD_T + 1, Math.min(D_PAD_T + ph - 1, y(v)));
-      g.strokeStyle = 'rgba(124, 58, 237, 0.55)';
-      g.lineWidth = 1.4;
-      g.setLineDash([4, 3]);
+      g.strokeStyle = C_DIFF;
+      g.lineWidth = 1.5;
       g.beginPath();
       let st = false;
       epd.lead.forEach(([t, v]) => {
@@ -496,7 +480,7 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
         g.fillStyle = 'rgba(109, 40, 217, 0.85)';
         g.textAlign = 'left';
         g.textBaseline = 'top';
-        g.fillText(`▲ ${fmtTick(diffAx.hi, diffAx.step)} 넘음 (참고선)`, Math.max(PAD_L + 4, xOf(over[0]) + 2), D_PAD_T + 4);
+        g.fillText(`▲ ${fmtTick(diffAx.hi, diffAx.step)} 넘음`, Math.max(PAD_L + 4, xOf(over[0]) + 2), D_PAD_T + 4);
       }
     }
     g.strokeStyle = C_DIFF;

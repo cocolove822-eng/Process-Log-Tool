@@ -49,13 +49,12 @@ const EpdFigure: React.FC = () => (
     <text x="22" y="124" fontSize="7" fill="#475569">Base 100초 전 (안 봄)</text>
     <line x1="18" y1="156" x2="214" y2="156" stroke="#64748B" />
     <text x="8" y="158" fontSize="7" fill="#475569">0</text>
-    <path d="M18 118 L 46 118" fill="none" stroke="rgba(124,58,237,0.55)" strokeWidth="1.4" strokeDasharray="4 3" />
+    <path d="M18 118 L 46 118" fill="none" stroke="#7C3AED" strokeWidth="1.6" />
     <path d="M46 118 C 70 120, 80 150, 100 154 S 130 156, 150 156 L 214 156" fill="none" stroke="#7C3AED" strokeWidth="1.6" />
     <line x1="138" y1="114" x2="138" y2="170" stroke="#059669" strokeWidth="2" />
     <line x1="160" y1="114" x2="160" y2="170" stroke="#EA580C" strokeWidth="1.5" strokeDasharray="4 2" />
     <text x="104" y="182" fontSize="8" fontWeight="700" fill="#059669">③ EPD</text>
     <text x="150" y="182" fontSize="8" fontWeight="700" fill="#EA580C">④ +Over Etch</text>
-    <text x="22" y="140" fontSize="6.5" fill="#6D28D9">점선 = 처음 40초 참고선</text>
     <defs>
       <marker id="ea" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
         <path d="M0 0 L6 3 L0 6 z" fill="#7C3AED" />
@@ -165,8 +164,8 @@ const SECTIONS: GuideSection[] = [
         <Item title="② 기울기 = 미분 (기본 30초)">
           평균 Pressure가 30초 동안 얼마나 올랐는지를 30으로 나눕니다. 소수 3자리(ROUND)로 반올림합니다.
           <Formula>기울기 = (지금 평균 − 30초 전 평균) ÷ 30</Formula>
-          처음 40초(10 + 30)는 데이터가 모자라서, 모인 데이터만으로 계산한 <b>옅은 점선</b>으로 그립니다. 점선은
-          참고용이고 EPD 판정에는 쓰지 않습니다.
+          처음 40초(10 + 30)는 데이터가 모자라서, 그때까지 모인 데이터만으로 계산해 이어 그립니다. 이 앞부분은
+          Base 100초 전이라 EPD 판정에는 쓰지 않습니다.
         </Item>
         <Item title="③ EPD Time">
           CLN Step 시작 후 <b>Base 100초</b>가 지난 다음, 기울기가 <b>처음 0.000</b>이 되는 시점입니다. Base 전에는
