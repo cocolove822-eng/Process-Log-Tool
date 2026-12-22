@@ -844,15 +844,15 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
             <button
               type="button"
               onClick={() => setTimeAlignment('rfOn')}
+              title="[Depo] RF Power On = 0.0sec 기준 · [CLN] RPSC On = 0.0sec 기준"
               className={`px-2 py-1 text-[10.5px] font-semibold rounded-lg text-left transition-all cursor-pointer ${
                 timeAlignment === 'rfOn'
                   ? 'bg-white text-[#2563EB] font-bold shadow-2xs'
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
-              <span className="block">RF On 정렬</span>
-              <span className="block mt-0.5 text-[10px] font-semibold leading-snug">[Depo] RF Power On = 0.0sec 기준</span>
-              <span className="block text-[10px] font-semibold leading-snug">[CLN] RPSC On = 0.0sec 기준</span>
+              <span className="block">RF or RPSC On 정렬</span>
+              <span className="block mt-0.5 text-[10px] font-semibold leading-snug">(0.0s = Depo. or CLN)</span>
             </button>
           </div>
         </div>
