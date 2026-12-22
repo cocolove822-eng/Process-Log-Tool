@@ -277,3 +277,138 @@ export const ClnTimelineView: React.FC<Props> = ({
     </table>
   );
 };
+
+/* ------------------------------------------------------------------ */
+/* 표 보기                                                              */
+/* ------------------------------------------------------------------ */
+export interface ClnHwCell {
+  text: string;
+  alarm?: string;
+  tip?: string;
+}
+/** 표 칸 정의: [구간, 항목, 레인, kind, 라벨(정규식)] */
+export const CLN_HW_COLS: { group: string; zero: string; name: string; lane: LaneKey; kind: string; match?: RegExp }[] = [
+  { group: 'Ar Ignition', zero: '0 = Ignition Step 시작', name: 'Ar On', lane: 'ign', kind: 'ar' },
+  { group: 'Ar Ignition', zero: '0 = Ignition Step 시작', name: 'RPSC On Set', lane: 'ign', kind: 'rpscOn' },
+  { group: 'Ar Ignition', zero: '0 = Ignition Step 시작', name: 'Plasma On', lane: 'ign', kind: 'plasma' },
+  { group: 'CLN Step 시작', zero: '0 = 이 Step 시작', name: 'NF3 On', lane: 'start', kind: 'nf3' },
+  { group: 'CLN Step 시작', zero: '0 = 이 Step 시작', name: 'RPSC Power 도달', lane: 'start', kind: 'power' },
+  { group: 'CLN Step 시작', zero: '0 = 이 Step 시작', name: 'T/V', lane: 'start', kind: 'tv' },
+  { group: 'CLN Step 시작', zero: '0 = 이 Step 시작', name: 'Plasma Off', lane: 'start', kind: 'plasma' },
+  { group: 'CLN Step 끝', zero: '0 = 다음 Step 시작', name: 'NF3 Off', lane: 'end', kind: 'nf3' },
+  { group: 'CLN Step 끝', zero: '0 = 다음 Step 시작', name: 'RPSC On Set Off', lane: 'end', kind: 'rpscOn' },
+  { group: 'CLN Step 끝', zero: '0 = 다음 Step 시작', name: 'Plasma Off', lane: 'end', kind: 'plasma' },
+];
+export const clnHwCells = (r: AnalysisFileResult): ClnHwCell[] =>
+  CLN_HW_COLS.map(c => {
+    const pts = ptsOf(r, c.lane);
+    if (!pts) return { text: '-', tip: c.lane === 'ign' ? '첫 CLN Step 줄에 표시' : undefined };
+    const p = pts.find(x => x.kind === c.kind);
+    if (!p) {
+      if (c.kind === 'tv' && r.cln?.tl?.tvNone) return { text: 'Full Open', tip: 'T/V 설정 없음 (Full Open으로 CLN 진행)' };
+      if (c.lane === 'start' && c.kind === 'plasma') return { text: '-', tip: 'CLN 중 Plasma Off 없음 (정상)' };
+      return { text: '-' };
+    }
+    if (p.keep) return { text: '유지', tip: `${p.label}: 앞 Step에서 이어짐` };
+    if (p.t === null) return { text: '없음', alarm: p.alarm, tip: p.alarm };
+    return { text: sgn(p.t), alarm: p.alarm, tip: `${p.label}: ${sgn(p.t)}초 (Log ${p.row}행)${p.alarm ? ` · ⚠ ${p.alarm}` : ''}` };
+  });
+
+export const ClnHwTable: React.FC<Props & { thUnitClass: string; tdClass: string }> = ({
+  results,
+  selectedRunIdx,
+  hideRow,
+  onRowClick,
+  rowClassName,
+  rowStyle,
+  renderLeftCells,
+  noColStyle,
+  rcpColStyle,
+  thFixedClass,
+  thNoClass,
+  thRcpClass,
+  cellBorderClass,
+  cellStyle,
+  thUnitClass,
+  tdClass,
+}) => {
+  const idxs = results.map((_, i) => i).filter(i => results[i].isCleaning && !hideRow(i));
+  if (idxs.length === 0) return null;
+  const groups = CLN_HW_COLS.reduce<{ name: string; zero: string; n: number }[]>((a, c) => {
+    const g = a[a.length - 1];
+    if (g && g.name === c.group) g.n++;
+    else a.push({ name: c.group, zero: c.zero, n: 1 });
+    return a;
+  }, []);
+  const startOf = (k: number) => k > 0 && CLN_HW_COLS[k - 1].group !== CLN_HW_COLS[k].group;
+  return (
+    <table data-cln-hw-table className="pd-grid w-full text-center border-collapse font-sans whitespace-nowrap text-[11px] table-fixed" style={{ tableLayout: 'fixed' }}>
+      <colgroup>
+        <col style={noColStyle} />
+        <col style={rcpColStyle} />
+        {CLN_HW_COLS.map((_, k) => (
+          <col key={k} style={{ width: `${100 / CLN_HW_COLS.length}%`, minWidth: '56px', ...(startOf(k) ? { borderLeft: '2px solid #94A3B8' } : {}) }} />
+        ))}
+      </colgroup>
+      <thead className="sticky top-0 z-30 text-[11px] font-bold">
+        <tr className="border-b border-slate-400">
+          <th rowSpan={3} style={noColStyle} className={thNoClass}>No.</th>
+          <th rowSpan={3} style={rcpColStyle} className={thRcpClass}>RCP Name</th>
+          {groups.map((g, gi) => (
+            <th key={g.name} colSpan={g.n} className={thFixedClass} style={gi > 0 ? { borderLeft: '2px solid #94A3B8' } : undefined}>
+              {g.name} <span className="text-[10px] text-[#475569] font-normal">({g.zero})</span>
+            </th>
+          ))}
+        </tr>
+        <tr className="border-b border-slate-400">
+          {CLN_HW_COLS.map((c, k) => (
+            <th key={k} className={`${thFixedClass} leading-tight whitespace-normal`} style={startOf(k) ? { borderLeft: '2px solid #94A3B8' } : undefined}>
+              {c.name}
+            </th>
+          ))}
+        </tr>
+        <tr>
+          {CLN_HW_COLS.map((_, k) => (
+            <th key={k} className={thUnitClass} style={startOf(k) ? { borderLeft: '2px solid #94A3B8' } : undefined}>
+              (sec)
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {idxs.map(idx => {
+          const r = results[idx];
+          const isSelected = selectedRunIdx === idx;
+          const cells = clnHwCells(r);
+          return (
+            <tr
+              key={r.resultId || `${r.fileId}_${r.depoStep}_${idx}`}
+              data-cln-hw-row={idx}
+              onClick={e => onRowClick(e, idx, isSelected)}
+              style={rowStyle(idx, isSelected)}
+              className={`cursor-pointer ${rowClassName(idx, isSelected)}`}
+            >
+              {renderLeftCells(r, idx, isSelected)}
+              {cells.map((c, k) => (
+                <td
+                  key={k}
+                  title={c.tip}
+                  className={`${tdClass} border ${cellBorderClass}`}
+                  style={{ ...(cellStyle ? cellStyle(isSelected, k === cells.length - 1) : {}), ...(startOf(k) ? { borderLeft: '2px solid #94A3B8' } : {}) }}
+                >
+                  {c.alarm ? (
+                    <span data-issue="alarm" className="inline-flex items-center justify-center text-[#991B1B] font-bold tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-[#FECACA] border border-[#F87171] leading-none">
+                      {c.text}
+                    </span>
+                  ) : (
+                    <span className={c.text === '-' ? 'text-slate-400' : c.text === '유지' || c.text === 'Full Open' ? 'text-[#64748B] text-[10px]' : 'font-bold text-slate-900'}>{c.text}</span>
+                  )}
+                </td>
+              ))}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+};

@@ -100,6 +100,7 @@ export function cleaningStepInfo(file: ParsedLogFile, step: number): CleaningSte
     oxyArAct: r1(avg(use.map(r => r.oxyAr ?? 0))),
     rpscFwdAvg: r1(rpscFwdAvg),
     rpscRefMax: rpscLogged && use.length ? Math.max(...use.map(r => r.rpscReflect ?? 0)) : null,
+    rpscFwdMax: rpscLogged && use.length ? Math.max(...use.map(r => r.rpscForward ?? 0)) : null,
     plasmaOnPct: kPlasma && use.length ? r1((use.filter(r => isOnText(r.allValues?.[kPlasma])).length / use.length) * 100) : null,
     ignStep,
     ignStepName: ignRows.length ? (mode(ignRows.map(r => r.stepName)) ?? '') : '',

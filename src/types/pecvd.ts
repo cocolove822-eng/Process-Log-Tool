@@ -550,6 +550,8 @@ export interface CleaningStepInfo {
   oxyArAct: number | null;
   rpscFwdAvg: number | null;
   rpscRefMax: number | null;
+  /** CLN 구간 RPSC Forward 최대 */
+  rpscFwdMax: number | null;
   /** NF3가 흐르는 동안 RPSC Plasma ON이 켜져 있던 비율 (%) */
   plasmaOnPct: number | null;
   /** Ar Ignition Step (CLN 직전, Ar + RPSC 켜짐) */

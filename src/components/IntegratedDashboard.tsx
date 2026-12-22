@@ -38,7 +38,7 @@ import { interpolateCTCL } from '../utils/ctclParser';
 import { DashSections } from './DashGroups';
 import { SpcPanel } from './SpcPanel';
 import { HwTimelineView, HwTimelineLegend } from './HwTimelineView';
-import { ClnTimelineView, ClnTimelineLegend } from './ClnTimelineView';
+import { ClnTimelineView, ClnTimelineLegend, ClnHwTable, clnHwCells, CLN_HW_COLS } from './ClnTimelineView';
 import { SequenceCheckPanel } from './SequenceCheckPanel';
 import { CompareBadge, CompareBar, CompareCard, COMPARE_TINTS, resultKey } from './ComparePanel';
 import { useTheme } from '../context/ThemeContext';
@@ -233,14 +233,17 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
   // 표 번호 칸 클릭: 그 Run을 선택하고 ③ Sequence·Timing을 펼쳐 H/W Control 시점 분석으로 이동
   const [hwFocus, setHwFocus] = useState<number>(0);
   const hwSectionRef = useRef<HTMLElement>(null);
+  const clnHwSectionRef = useRef<HTMLElement>(null);
+  const hwFocusCln = useRef(false);
   const focusTimeline = (idx: number) => {
     onSelectRunIdx?.(idx);
+    hwFocusCln.current = !!results[idx]?.isCleaning;
     setHwFocus(k => k + 1);
   };
   React.useEffect(() => {
     if (!hwFocus) return;
-    // 묶음이 펼쳐진 뒤 이동 (펼침 렌더가 끝날 때까지 잠깐 기다림)
-    const t = setTimeout(() => hwSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    // 묶음이 펼쳐진 뒤 이동 (펼침 렌더가 끝날 때까지 잠깐 기다림) · CLN Run이면 CLN H/W Control 카드로
+    const t = setTimeout(() => (hwFocusCln.current ? clnHwSectionRef : hwSectionRef).current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
     return () => clearTimeout(t);
   }, [hwFocus]);
 
@@ -725,42 +728,28 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
   // NF3 Cleaning Run이 하나라도 있으면 NF3 · Oxy.Ar · RPSC 칸을 보여줌
   const hasCln = results.some(r => r.isCleaning);
   const clnGasN = hasCln ? 2 : 0;
-  /** Pressure Set 표시: Cleaning을 T/V 설정 없이 Full Open으로 진행하면 'Open' */
-  /**  - Pressure Set 없이 Position 제어(Hold 등)면 'Hold 35%'처럼 T/V 모드와 Position Set */
+  /** Pressure Set 표시 (CLN): Pressure 제어면 mTorr 값, 아니면 T/V Position %만 (Full Open = 100%) */
   const presSetText = (r: AnalysisFileResult) => {
     const ps = r.processData.tvPressureSet;
     if (!r.isCleaning || !r.cln || (ps !== null && ps > 0)) return fmtInt(ps);
-    if (r.cln.tvFullOpen) return 'Open';
-    return r.cln.tvPosSet !== null ? `${r.cln.tvMode} ${fmtInt(r.cln.tvPosSet)}%` : r.cln.tvMode;
+    if (r.cln.tvFullOpen) return '100%';
+    return r.cln.tvPosSet !== null && r.cln.tvPosSet > 0 ? `${fmtInt(r.cln.tvPosSet)}%` : '100%';
   };
 
-  // Cleaning 실제 값 판정 (RPSC 칸)
-  //  - NF3 오차: 2% 초과 주의 · 5% 초과 경고
-  //  - Plasma On 비율: NF3가 흐르는 동안 95% 미만이면 주의 (Plasma 신호가 Log에 있을 때만)
-  //  - Power 배율: CLN RPSC Power ÷ Ignition RPSC Power, 2배 미만이면 주의 (CLN은 Ignition보다 훨씬 높은 Power)
-  const clnLevels = (r: AnalysisFileResult) => {
-    const c = r.cln;
-    const e = c?.nf3ErrPct;
-    return {
-      nf3: (e === null || e === undefined ? 'normal' : Math.abs(e) > 5 ? 'alarm' : Math.abs(e) > 2 ? 'warning' : 'normal') as 'normal' | 'warning' | 'alarm',
-      plasma: (c && c.plasmaLogged && c.plasmaOnPct !== null && c.plasmaOnPct < 95 ? 'warning' : 'normal') as 'normal' | 'warning' | 'alarm',
-      ratio: (c && c.powerRatio !== null && c.powerRatio < 2 ? 'warning' : 'normal') as 'normal' | 'warning' | 'alarm',
-    };
-  };
+  // Cleaning 실제 값 (RPSC · Gas 유량 평균) — 판정은 Sequence에서
   const clnMonVals = (r: AnalysisFileResult): string[] => {
     const c = r.cln;
-    if (!r.isCleaning || !c) return ['-', '-', '-', '-', '-', '-', '-'];
+    if (!r.isCleaning || !c) return ['-', '-', '-', '-', '-'];
     return [
       c.rpscFwdAvg !== null ? fmtInt(c.rpscFwdAvg) : '-',
-      c.rpscRefMax !== null ? fmt(c.rpscRefMax, 1) : '-',
-      c.plasmaOnPct !== null ? fmt(c.plasmaOnPct, 1) : '-',
-      c.powerRatio !== null ? `×${fmt(c.powerRatio, 1)}` : '-',
+      c.rpscFwdMax !== null ? fmtInt(c.rpscFwdMax) : '-',
+      c.ignPowerAvg !== null ? fmtInt(c.ignPowerAvg) : '-',
       c.nf3Act !== null ? fmtInt(c.nf3Act) : '-',
-      c.nf3ErrPct !== null ? `${c.nf3ErrPct > 0 ? '+' : ''}${fmt(c.nf3ErrPct, 2)}` : '-',
       c.oxyArAct !== null ? fmtInt(c.oxyArAct) : '-',
     ];
   };
-  const CLN_MON_HEADERS = ['RPSC: Power(W)', 'RPSC: Ref. Max(W)', 'RPSC: Plasma On(%)', 'RPSC: Ignition 대비(배)', 'NF3: 실제(sccm)', 'NF3: 오차(%)', 'Oxy.Ar: 실제(sccm)'];
+  const CLN_MON_HEADERS = ['RPSC Power(W)', 'Max Power(W)', 'IGN Power(W)', 'Gas 유량(평균): NF3(sccm)', 'Gas 유량(평균): Oxy.Ar(sccm)'];
+  const CLN_MON_N = 5;
 
   // Dynamic discovery of all unique heater zones across loaded files (strictly excluding TV1, TV2, RPSC)
   const allHeaterZones = useMemo(() => {
@@ -1016,6 +1005,8 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
   });
 
   const [hwView, setHwView] = useStoredState<'table' | 'timeline'>('hw.view', 'timeline');
+  const [clnHwView, setClnHwView] = useStoredState<'table' | 'timeline'>('clnhw.view', 'timeline');
+  const hasDepoRun = results.some(r => !r.isCleaning);
   /** H/W Control 표·타임라인 공통: No. · RCP Name 두 칸 */
   const renderHwLeftCells = (r: AnalysisFileResult, idx: number, isSelected: boolean) => {
     const s = r.hwStart;
@@ -1560,7 +1551,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                         <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`}>{p.rfRampUp !== null ? fmt(p.rfRampUp, 1) : (p.rfRampValueUp !== null ? fmt(p.rfRampValueUp, 1) : '-')}</td>
                         <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`}>{p.rfRampDown !== null ? fmt(p.rfRampDown, 1) : '-'}</td>
                         {/* Pressure & Spacing */}
-                        <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`} title={r.isCleaning && r.cln ? (r.cln.tvFullOpen ? 'T/V Pressure·Position 설정 없이 Full Open으로 Cleaning 진행' : `Pressure Set 없음 · T/V ${r.cln.tvMode} (Position Set ${r.cln.tvPosSet ?? '-'}%)`) : undefined}>{presSetText(r)}</td>
+                        <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`} title={r.isCleaning && r.cln ? (r.cln.tvFullOpen ? 'T/V 설정 없이 Full Open(100%)으로 Cleaning 진행' : `Pressure Set 없음 · T/V ${r.cln.tvMode} · Position Set ${r.cln.tvPosSet ?? '-'}%`) : undefined}>{presSetText(r)}</td>
                         <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`}>{fmtInt(p.liftSpacingSet)}</td>
                         {/* Gas MFC 6종 */}
                         <td style={getSelectedTdStyle(isSelected)} className={`py-1 px-0.5 border ${theme.tableCellBorder} font-bold text-slate-900 text-[11px] font-sans text-center align-middle tabular-nums`}>{fmtInt(p.pyroN2OSet)}</td>
@@ -1658,8 +1649,8 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                 <col style={TABLE_COL_NO_STYLE} />
                 <col style={TABLE_COL_RCP_STYLE} />
                 {/* 나머지 11개 열(+ Cleaning RPSC 7개 열) 전부 균등 분할 */}
-                {Array.from({ length: 11 + (hasCln ? 7 : 0) }).map((_, i) => (
-                  <col key={i} style={{ width: `${100 / (11 + (hasCln ? 7 : 0))}%`, minWidth: '56px' }} />
+                {Array.from({ length: 11 + (hasCln ? CLN_MON_N : 0) }).map((_, i) => (
+                  <col key={i} style={{ width: `${100 / (11 + (hasCln ? CLN_MON_N : 0))}%`, minWidth: '56px' }} />
                 ))}
               </colgroup>
               <thead className={`sticky top-0 z-30 border-b border-slate-400 text-[11px] font-bold font-sans`}>
@@ -1668,7 +1659,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   <th colSpan={2} style={{ width: '185px' }} className={TINT_FIXED_TH1}>
                     기본 정보
                   </th>
-                  <th colSpan={11 + (hasCln ? 7 : 0)} className={TINT_FIXED_TH1}>
+                  <th colSpan={11 + (hasCln ? CLN_MON_N : 0)} className={TINT_FIXED_TH1}>
                     <div className="text-[11px] font-bold font-sans tracking-tight text-[#0F172A]">공정 중 실제 값</div>
                     <div className="text-[10px] text-[#475569] font-medium font-sans tracking-tight">
                       Depo Step (RF Stable Time 후 ~ RF Ramp Down 전){hasCln && ' · CLN Step (Step 시작 3초 후 ~ Step 끝, NF3 Flow 구간)'}
@@ -1697,12 +1688,8 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   <th colSpan={7} className={TINT_MATCHER_TH1}>Matcher</th>
                   {hasCln && (
                     <>
-                      <th colSpan={4} className={TINT_RPSC_TH1} title="RPSC (Remote Plasma Source) · NF3 Cleaning 전용">RPSC</th>
-                      <th colSpan={2} className={TINT_RPSC_TH1} title="RPSC 전용 MFC (Oxy.NF3)">NF3</th>
-                      <th rowSpan={2} className={TINT_RPSC_TH1} title="RPSC 전용 MFC (Oxy.Ar)">
-                        <div>Oxy.Ar</div>
-                        <div className="text-[10px] font-semibold">실제</div>
-                      </th>
+                      <th colSpan={3} className={TINT_RPSC_TH1} title="RPSC (Remote Plasma Source) · NF3 Cleaning 전용">RPSC</th>
+                      <th colSpan={2} className={TINT_RPSC_TH1} title="RPSC 전용 MFC · CLN 구간 평균">Gas 유량(평균)</th>
                     </>
                   )}
                 </tr>
@@ -1722,15 +1709,11 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   <th className={TINT_MATCHER_TH2}>{getAlias('matcher_vdc', 'Vdc')}</th>
                   {hasCln && (
                     <>
-                      <th className={TINT_RPSC_TH2} title="CLN 구간 RPSC Forward 평균">Power</th>
-                      <th className={TINT_RPSC_TH2} title="CLN 구간 RPSC Reflect 최대">Ref. Max</th>
-                      <th className={TINT_RPSC_TH2} title="NF3가 흐르는 동안 RPSC Plasma ON이 켜져 있던 비율 · 95% 미만이면 주의">Plasma On</th>
-                      <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN RPSC Power ÷ Ar Ignition RPSC Power · 2배 미만이면 주의">
-                        <div>Ignition</div>
-                        <div>대비</div>
-                      </th>
-                      <th className={TINT_RPSC_TH2}>실제</th>
-                      <th className={TINT_RPSC_TH2} title="(실제 − Set) ÷ Set · 2% 초과 주의, 5% 초과 경고">오차</th>
+                      <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN 구간 RPSC Forward 평균"><div>RPSC</div><div>Power</div></th>
+                      <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN 구간 RPSC Forward 최대"><div>Max</div><div>Power</div></th>
+                      <th className={TINT_RPSC_TH2} title="Ar Ignition 구간 RPSC Forward 평균">IGN Power</th>
+                      <th className={TINT_RPSC_TH2} title="Oxy.NF3 실제 평균">NF3</th>
+                      <th className={TINT_RPSC_TH2} title="Oxy.Ar 실제 평균">Oxy.Ar</th>
                     </>
                   )}
                 </tr>
@@ -1756,10 +1739,8 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     <>
                       <th className={TINT_UNIT_TH}>(W)</th>
                       <th className={TINT_UNIT_TH}>(W)</th>
-                      <th className={TINT_UNIT_TH}>(%)</th>
-                      <th className={TINT_UNIT_TH}>(배)</th>
+                      <th className={TINT_UNIT_TH}>(W)</th>
                       <th className={TINT_UNIT_TH}>(sccm)</th>
-                      <th className={TINT_UNIT_TH}>(%)</th>
                       <th className={TINT_UNIT_TH}>(sccm)</th>
                     </>
                   )}
@@ -1862,20 +1843,17 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       <td style={getSelectedTdStyle(isSelected, false, !hasCln)} className={`py-1 px-0.5 border ${theme.tableCellBorder} text-center align-middle font-sans tabular-nums text-[11px] font-bold text-slate-900`}>{m.matcherNoSignal ? '0' : (m.matcherDCBiasAvg !== null ? fmt(m.matcherDCBiasAvg, 1) : '-')}</td>
                       {hasCln && (() => {
                         const v = clnMonVals(r);
-                        const lv = clnLevels(r);
-                        const levels: ('normal' | 'warning' | 'alarm')[] = ['normal', 'normal', lv.plasma, lv.ratio, 'normal', lv.nf3, 'normal'];
+                        const c = r.cln;
                         const tips = [
-                          r.cln && !r.cln.rpscLogged ? 'Log에 RPSC Forward 값이 없음' : undefined,
-                          undefined,
-                          r.cln && !r.cln.plasmaLogged ? 'Log에 RPSC Plasma ON 신호가 없음' : undefined,
-                          r.cln?.ignPowerAvg ? `Ignition(${r.cln.ignStepName || `Step ${r.cln.ignStep}`}) RPSC Power ${fmtInt(r.cln.ignPowerAvg)} W → CLN ${fmtInt(r.cln.rpscFwdAvg ?? 0)} W` : undefined,
-                          r.cln?.nf3Set ? `NF3 Set ${fmtInt(r.cln.nf3Set)} sccm` : undefined,
-                          undefined,
-                          r.cln?.oxyArSet !== null && r.cln?.oxyArSet !== undefined ? `Oxy.Ar Set ${fmtInt(r.cln.oxyArSet)} sccm` : undefined,
+                          c && !c.rpscLogged ? 'Log에 RPSC Forward 값이 없음' : 'CLN 구간 RPSC Forward 평균',
+                          c && !c.rpscLogged ? 'Log에 RPSC Forward 값이 없음' : 'CLN 구간 RPSC Forward 최대',
+                          c?.ignPowerAvg ? `Ignition(${c.ignStepName || `Step ${c.ignStep}`}) RPSC Forward 평균${c.powerRatio !== null ? ` · CLN은 ×${fmt(c.powerRatio, 1)}` : ''}` : undefined,
+                          c?.nf3Set ? `NF3 Set ${fmtInt(c.nf3Set)} sccm` : undefined,
+                          c?.oxyArSet !== null && c?.oxyArSet !== undefined ? `Oxy.Ar Set ${fmtInt(c.oxyArSet)} sccm` : undefined,
                         ];
                         return v.map((val, k) => (
                           <td key={k} style={getSelectedTdStyle(isSelected, false, k === v.length - 1)} className={`py-1 px-0.5 border ${theme.tableCellBorder} text-center align-middle font-sans tabular-nums text-[11px] font-bold text-slate-900`} title={tips[k]} data-cln-mon={k}>
-                            {renderAlarmSpan(val, levels[k])}
+                            {val}
                           </td>
                         ));
                       })()}
@@ -2473,6 +2451,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
         {/* ③ 중간단: [H/W Control 시점 분석 종합표] (Start & End) */}
         {/* Industrial Deep Slate & Titanium Metal Theme */}
         {/* --------------------------------------------------------- */}
+        {hasDepoRun && (
         <section ref={hwSectionRef} data-hw-section className={`${theme.cardBg} border ${theme.cardBorder} ${theme.cardRadius} overflow-hidden ${theme.cardShadow} transition-colors scroll-mt-[66px]`}>
           <div className={`px-3 py-1.5 ${theme.cardHeaderBg} ${theme.cardTitleColor} border-b ${theme.cardHeaderBorder} flex flex-wrap items-center justify-between gap-2`}>
             <div className="flex items-center gap-2.5 flex-wrap">
@@ -2778,14 +2757,64 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
               </table>
             </div>
           )}
-          {/* NF3 Cleaning 구간 (CLN Step은 RF 기준 Depo 시점 대신 여기서) */}
-          {hasCln && (
-            <div data-cln-hw className="border-t-2 border-[#7DD3FC]">
-              <div className="px-3 py-1.5 border-b border-slate-200 bg-[#F0F9FF] flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="text-[12px] font-bold text-[#0369A1] whitespace-nowrap">NF3 Cleaning 구간 H/W Control 시점</span>
+        </section>
+        )}
+
+        {/* ③-1b [CLN H/W Control 시점 분석] NF3 Cleaning Step 전용 (Depo 카드와 따로) */}
+        {hasCln && (
+          <section ref={clnHwSectionRef} data-cln-hw className={`${theme.cardBg} border ${theme.cardBorder} ${theme.cardRadius} overflow-hidden ${theme.cardShadow} transition-colors scroll-mt-[66px]`}>
+            <div className={`px-3 py-1.5 ${theme.cardHeaderBg} ${theme.cardTitleColor} border-b ${theme.cardHeaderBorder} flex flex-wrap items-center justify-between gap-2`}>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="w-2 h-2 rounded-full bg-[#0284C7] shadow-xs" />
+                <h3 className={`text-[13px] font-bold tracking-tight ${theme.cardTitleColor}`}>CLN H/W Control 시점 분석</h3>
+                <span className="text-[11px] text-[#475569] font-medium whitespace-nowrap">(NF3 Cleaning Step · 끝 순서: NF3 Off → RPSC On Set Off → RPSC Plasma Off)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div data-cln-hw-view className="flex items-center gap-0.5 bg-[#D5DCE5] p-0.5 rounded-xl border border-slate-300" role="radiogroup" aria-label="CLN H/W Control 보기 방식">
+                  {([['timeline', '타임라인'], ['table', '표']] as const).map(([v, label]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="radio"
+                      aria-checked={clnHwView === v}
+                      onClick={() => setClnHwView(v)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] cursor-pointer transition-colors ${clnHwView === v ? 'bg-white text-[#2563EB] font-bold shadow-2xs' : 'text-[#475569] hover:text-[#0F172A]'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() =>
+                    handleCopy(
+                      'cln-hw-table',
+                      ['No.', 'RCP Name', 'CLN Step', ...CLN_HW_COLS.map(c => `${c.group}: ${c.name}(sec)`)],
+                      visRows(results.map(r => r)).filter(r => r.isCleaning).map(r => [r.displayNo ?? r.no, displayRecipeName(r.rcpName), r.depoStepName ?? '', ...clnHwCells(r).map(c => c.text)]),
+                    )
+                  }
+                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold ${theme.btnSecondary} rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer`}
+                >
+                  {copiedTable === 'cln-hw-table' ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-[#059669]" />
+                      <span className="text-[#059669]">복사 완료</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-[#8B95A1]" />
+                      <span>데이터 복사</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+            {clnHwView === 'timeline' && (
+              <div className="px-3 py-1.5 border-b border-slate-200 bg-[#F8FAFC]">
                 <ClnTimelineLegend />
               </div>
-              <div className="w-full overflow-x-auto scrollbar-thin max-h-[360px]">
+            )}
+            <div className="w-full overflow-x-auto scrollbar-thin max-h-[460px]">
+              {clnHwView === 'timeline' ? (
                 <ClnTimelineView
                   results={results}
                   selectedRunIdx={selectedRunIdx}
@@ -2802,10 +2831,29 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   cellBorderClass={theme.tableCellBorder}
                   cellStyle={(sel, last, base) => getSelectedTdStyle(sel, false, last, base)}
                 />
-              </div>
+              ) : (
+                <ClnHwTable
+                  results={results}
+                  selectedRunIdx={selectedRunIdx}
+                  hideRow={hideRow}
+                  onRowClick={handleRowClick}
+                  rowClassName={hwRowClass}
+                  rowStyle={rowTint}
+                  renderLeftCells={renderHwLeftCells}
+                  noColStyle={TABLE_COL_NO_STYLE}
+                  rcpColStyle={TABLE_COL_RCP_STYLE}
+                  thFixedClass={TINT_FIXED_TH1}
+                  thNoClass={TABLE_TH_NO_CLASS}
+                  thRcpClass={TABLE_TH_RCP_CLASS}
+                  thUnitClass={TINT_UNIT_TH}
+                  tdClass="py-1 px-0.5 text-center align-middle font-sans tabular-nums text-[11px]"
+                  cellBorderClass={theme.tableCellBorder}
+                  cellStyle={(sel, last, base) => getSelectedTdStyle(sel, false, last, base)}
+                />
+              )}
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         {/* ③-2 [Sequence 판정] BB Mode · Specific Gas 적용 여부 (H/W Control 바로 아래) */}
         <SequenceCheckPanel results={results} files={files} selectedRunIdx={selectedRunIdx} onSelectRunIdx={onSelectRunIdx} />
