@@ -1034,7 +1034,7 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
         {/* NF3 Cleaning EPD (CLN Run만) */}
         {multiOn && multiIsCln && (
           <div data-epd-manager className="mt-2 rounded-xl border border-[#9EE3BD] bg-[#D8E9DE] overflow-hidden">
-            <div className={`flex items-center justify-between px-2 py-1.5 bg-[#D3EBDC] ${epdOn ? 'border-b border-[#9EE3BD]' : ''}`}>
+            <div className={`flex items-center justify-between px-2 py-1 bg-[#D3EBDC] ${epdOn ? 'border-b border-[#9EE3BD]' : ''}`}>
               <label htmlFor="epd-toggle" className="flex items-center gap-1.5 text-[10.5px] font-bold text-[#047857] cursor-pointer select-none" title="A4 EPD 분석 엑셀 '방법1(미분)'과 같은 계산 · NF3가 가장 긴 CLN Step">
                 <span className="w-1 h-3.5 rounded-full bg-[#059669]" />
                 P-EPD 산출 설정
@@ -1051,8 +1051,8 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
               </button>
             </div>
             {epdOn && (
-              <div className="p-2 space-y-1.5">
-                <div data-epd-params className="grid grid-cols-6 gap-1.5">
+              <div className="px-1.5 pt-1.5 pb-1 space-y-1">
+                <div data-epd-params className="grid grid-cols-6 gap-1">
                   {([
                     ['base', 'Base EPD Time', 's', 'EPD를 찾기 시작하는 시간 (CLN Step 시작 기준)', 'col-span-3'],
                     ['smooth', 'Graph Smooth', 's', 'Pressure 평균 구간', 'col-span-3'],
@@ -1060,22 +1060,17 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
                     ['round', 'ROUND', '', '기울기 반올림 소수 자리', 'col-span-2'],
                     ['overEtch', 'Over Etch', '%', 'Over Etch 시 = EPD × (1 + Over Etch ÷ 100) · 0이면 안 씀', 'col-span-2'],
                   ] as const).map(([k, label, unit, tip, span]) => (
-                    <label key={k} className={`${span} block min-w-0 px-0.5 pt-1 pb-0.5 rounded-lg border border-[#B5E6C8] bg-[#DFE7E1]`} title={tip}>
-                      <span className="block px-0.5 text-[9.5px] font-semibold text-[#475569] whitespace-nowrap">{label}</span>
+                    <label key={k} className={`${span} block min-w-0 px-0.5 pt-0.5 pb-0.5 rounded-lg border border-[#B5E6C8] bg-[#DFE7E1]`} title={tip}>
+                      <span className="block px-0.5 text-[9.5px] leading-[13px] font-semibold text-[#475569] whitespace-nowrap">{label}</span>
                       {/* 값과 단위를 나란히 (겹치지 않게): 단위는 입력칸 밖 오른쪽에 따로 */}
-                      <span className="mt-0.5 flex items-center h-[22px] border border-slate-300 rounded-md bg-white overflow-hidden focus-within:border-[#059669] focus-within:ring-1 focus-within:ring-[#059669]">
+                      <span className="flex items-center h-[20px] border border-slate-300 rounded-md bg-white overflow-hidden focus-within:border-[#059669] focus-within:ring-1 focus-within:ring-[#059669]">
                         <EpdNumInput value={epdP[k]} unitPad={!!unit} onCommit={v => setEpdParams(prev => ({ ...epdParamsOf(prev), [k]: k === 'round' ? Math.round(v) : v }))} />
                         {unit && <span className="pointer-events-none shrink-0 pr-1 text-[9px] font-semibold text-[#94A3B8]">{unit}</span>}
                       </span>
                     </label>
                   ))}
                 </div>
-                <div className="text-[9.5px] leading-snug text-[#64748B]">EPD = Base 이후 기울기가 처음 0이 되는 시점 · Over Etch 시 = EPD × (1 + %)</div>
-                {JSON.stringify(epdP) !== JSON.stringify(EPD_DEFAULT) && (
-                  <button type="button" onClick={() => setEpdParams(EPD_DEFAULT)} className="text-[10px] font-semibold text-[#64748B] hover:text-[#047857] cursor-pointer">
-                    기본 조건으로 (100·10·30·3·0%)
-                  </button>
-                )}
+                <div className="text-[9px] leading-tight text-[#64748B] whitespace-nowrap truncate" title="EPD = Base 이후 기울기가 처음 0이 되는 시점 · Over Etch 시 = EPD × (1 + %)">EPD = Base 후 기울기 첫 0 · OE = EPD × (1 + %)</div>
               </div>
             )}
           </div>
