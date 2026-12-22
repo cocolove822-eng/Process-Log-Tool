@@ -230,11 +230,11 @@ const MULTI_COLORS: Record<string, string> = {
   pyroPN2: '#A16207',
   pyroAr: '#64748B',
   pyroH2: '#F97316',
-  oxyNF3: '#9333EA',
+  oxyNF3: '#EA580C',
   oxyAr: '#059669',
   rpscForward: '#DC2626',
   rpscReflect: '#BE123C',
-  rpscPlasma: '#EA580C',
+  rpscPlasma: '#BE185D',
   rpscOnSet: '#7C3AED',
   gateIn1: '#B91C1C',
   windowIn3: '#BE185D',
@@ -342,7 +342,7 @@ const MULTI_DEFAULT_IDS = ['tvPressure', 'rfForwardAct'];
 /** CLN(NF3 Cleaning) Run 기본 항목 (통합 그래프: Gas는 Recipe 기준 자동) */
 const MULTI_CLN_DEFAULT_IDS = ['tvPressure', 'rpscForward'];
 /** CLN Run 통합 그래프에 넣는 Gas (Recipe에서 쓰는 것만) */
-const MULTI_CLN_GAS_IDS = ['pyroAr', 'oxyNF3', 'oxyAr'];
+const MULTI_CLN_GAS_IDS = ['oxyNF3', 'oxyAr'];
 /** CLN Run 통합 그래프 기본 축: T/V Pressure는 우측 */
 const MULTI_CLN_DEFAULT_SIDE: Record<string, 'L' | 'R'> = { tvPressure: 'R' };
 const CLN_METRIC_IDS = ['rpscForward', 'rpscReflect', 'tvPressure', 'tvPosition'];
