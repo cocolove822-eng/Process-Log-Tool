@@ -1,6 +1,6 @@
 import React from 'react';
 import { AnalysisFileResult, ClnTlPoint } from '../types/pecvd';
-import { Marker } from './HwTimelineView';
+import { AxisRuler, Marker } from './HwTimelineView';
 
 /**
  * NF3 Cleaning 구간 H/W Control 시점 타임라인
@@ -122,7 +122,7 @@ export const ClnTimelineView: React.FC<Props> = ({
   }, [results, idxs.join(',')]);
   const pct = (k: LaneKey, v: number) => {
     const a = axes[k];
-    return 4 + ((v - a.lo) / (a.hi - a.lo)) * 92;
+    return 6 + ((v - a.lo) / (a.hi - a.lo)) * 88;
   };
   const totalW = LANES.reduce((s, l) => s + l.weight, 0);
   if (idxs.length === 0) return null;
@@ -157,22 +157,7 @@ export const ClnTimelineView: React.FC<Props> = ({
             const a = axes[l.key];
             return (
               <th key={l.key} className="bg-[#F1F4F8] border border-slate-300 p-0 font-medium">
-                <div className="relative h-[16px] text-[9px] text-[#64748B] tabular-nums">
-                  {a.ticks.map((t, ti) => (
-                    <span
-                      key={t}
-                      className="absolute top-[2px] whitespace-nowrap"
-                      style={{
-                        left: `${pct(l.key, t)}%`,
-                        transform: ti === 0 ? 'translateX(-2px)' : ti === a.ticks.length - 1 ? 'translateX(calc(-100% + 2px))' : 'translateX(-50%)',
-                        fontWeight: t === 0 ? 700 : 500,
-                        color: t === 0 ? '#0F172A' : undefined,
-                      }}
-                    >
-                      {t === 0 ? '0' : (t > 0 ? '+' : '') + (Number.isInteger(a.step) ? t.toFixed(0) : t.toFixed(1))}
-                    </span>
-                  ))}
-                </div>
+                <AxisRuler ticks={a.ticks} step={a.step} pos={t => pct(l.key, t)} />
               </th>
             );
           })}
@@ -227,7 +212,14 @@ export const ClnTimelineView: React.FC<Props> = ({
                     data-issue={alarmCount ? 'alarm' : undefined}
                   >
                     <div className="relative h-[36px]">
-                      <span className="absolute top-0 bottom-0 w-px bg-slate-300" style={{ left: `${pct(l.key, 0)}%` }} />
+                      {/* 눈금 보조선 (머리 눈금과 같은 위치) · 0은 진하게 */}
+                      {axes[l.key].ticks.map(t => (
+                        <span
+                          key={t}
+                          className="absolute top-0 bottom-0"
+                          style={{ left: `${pct(l.key, t)}%`, borderLeft: Math.abs(t) < 1e-9 ? '1.5px solid #94A3B8' : '1px dotted #CBD5E1' }}
+                        />
+                      ))}
                       {shown.map((p, k) => {
                         const d = CLN_KIND[p.kind] ?? CLN_KIND.nf3;
                         const out = Math.abs(p.t!) > AXIS_MAX;

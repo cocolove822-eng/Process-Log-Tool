@@ -169,6 +169,37 @@ export const Marker: React.FC<{ shape: Shape; color: string; hollow?: boolean; a
   return <span style={{ ...base, borderRadius: 1.5 }} />;
 };
 
+/**
+ * 시간축 눈금 줄 (표 머리 맨 아래 줄): 숫자는 눈금 바로 위 가운데, 아래에 짧은 눈금 표시 · 0은 진하게
+ *  - pos(t) = 칸 안 % 위치 (점·보조선과 같은 계산)
+ */
+export const AxisRuler: React.FC<{ ticks: number[]; step: number; pos: (t: number) => number }> = ({ ticks, step, pos }) => (
+  <div data-axis-ruler className="relative h-[20px] text-[9.5px] text-[#64748B] tabular-nums leading-none overflow-hidden">
+    {ticks.map(t => {
+      const x = pos(t);
+      if (x < -0.5 || x > 100.5) return null;
+      const zero = Math.abs(t) < 1e-9;
+      return (
+        <React.Fragment key={t}>
+          <span
+            className="absolute top-[3px] whitespace-nowrap"
+            style={{
+              left: `${x}%`,
+              // 칸 끝 가까운 숫자는 눈금 쪽으로 붙여 칸 안에 들어오게 (나머지는 눈금 가운데)
+              transform: x > 85 ? 'translateX(calc(-100% + 3px))' : x < 15 ? 'translateX(-3px)' : 'translateX(-50%)',
+              fontWeight: zero ? 700 : 500,
+              color: zero ? '#0F172A' : undefined,
+            }}
+          >
+            {zero ? '0' : (t > 0 ? '+' : '−') + (Number.isInteger(step) ? Math.abs(t).toFixed(0) : Math.abs(t).toFixed(1))}
+          </span>
+          <span className="absolute bottom-0 -translate-x-1/2" style={{ left: `${x}%`, width: zero ? 1.5 : 1, height: zero ? 6 : 4, background: zero ? '#475569' : '#94A3B8' }} />
+        </React.Fragment>
+      );
+    })}
+  </div>
+);
+
 export const HwTimelineLegend: React.FC = () => (
   <div data-hw-legend className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[#475569]">
     {Object.entries(HW_COLORS).map(([k, d]) => (
@@ -334,7 +365,7 @@ export const HwTimelineView: React.FC<Props> = ({
   };
   const pct = (l: LaneDef, v: number) => {
     const r = axis(l);
-    return 4 + ((v - r.lo) / (r.hi - r.lo)) * 92; // 양끝 4% 여백
+    return 6 + ((v - r.lo) / (r.hi - r.lo)) * 88; // 양끝 6% 여백 (눈금 숫자가 칸 안에 들어오게)
   };
   const inView = (l: LaneDef, v: number) => {
     const x = pct(l, v);
@@ -346,7 +377,7 @@ export const HwTimelineView: React.FC<Props> = ({
     const rect = el.getBoundingClientRect();
     const r = axis(l);
     const f = ((clientX - rect.left) / rect.width) * 100;
-    return r.lo + ((f - 4) / 92) * (r.hi - r.lo);
+    return r.lo + ((f - 6) / 88) * (r.hi - r.lo);
   };
   const setLaneView = (key: string, lo: number, hi: number) => {
     const base = ranges[key];
@@ -401,7 +432,7 @@ export const HwTimelineView: React.FC<Props> = ({
       if (!d) return;
       const dx = ev.clientX - d.x;
       if (Math.abs(dx) > 3) d.moved = true;
-      const dv = (dx / (d.w * 0.92)) * (d.hi - d.lo);
+      const dv = (dx / (d.w * 0.88)) * (d.hi - d.lo);
       viewRef.current.setLaneView(d.key, d.lo - dv, d.hi - dv);
     };
     const up = () => {
@@ -470,23 +501,7 @@ export const HwTimelineView: React.FC<Props> = ({
                 className="bg-[#F1F4F8] border border-slate-300 p-0 font-medium"
                 style={divider(i)}
               >
-                <div className="relative h-[16px] text-[9px] text-[#64748B] tabular-nums">
-                  {r.ticks.map((t, ti) => (
-                    <span
-                      key={t}
-                      className="absolute top-[2px] whitespace-nowrap"
-                      style={{
-                        left: `${pct(l, t)}%`,
-                        // 양끝 눈금 글자는 칸 안쪽으로 붙임 (옆 칸 침범 방지)
-                        transform: ti === 0 ? 'translateX(-2px)' : ti === r.ticks.length - 1 ? 'translateX(calc(-100% + 2px))' : 'translateX(-50%)',
-                        fontWeight: t === 0 ? 700 : 500,
-                        color: t === 0 ? '#0F172A' : undefined,
-                      }}
-                    >
-                      {t === 0 ? '0' : (t > 0 ? '+' : '') + (Number.isInteger(r.step) ? t.toFixed(0) : t.toFixed(1))}
-                    </span>
-                  ))}
-                </div>
+                <AxisRuler ticks={r.ticks} step={r.step} pos={t => pct(l, t)} />
               </th>
             );
           })}
@@ -572,7 +587,7 @@ export const HwTimelineView: React.FC<Props> = ({
                         />
                       ))}
                       {/* 기준선 */}
-                      <span className="absolute left-[4%] right-[4%] top-1/2 border-t border-slate-200" />
+                      <span className="absolute left-[6%] right-[6%] top-1/2 border-t border-slate-200" />
                       {/* 커서 올린 점의 세로 안내선 (같은 열 모든 Run) */}
                       {hover && hover.laneKey === l.key && (
                         <span
