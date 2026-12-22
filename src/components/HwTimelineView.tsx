@@ -200,6 +200,18 @@ export const AxisRuler: React.FC<{ ticks: number[]; step: number; pos: (t: numbe
   </div>
 );
 
+/** 칸 안 안내 칩 (유지 · Open 등): 항목 색으로 작게 · 마우스 올리면 긴 설명 */
+export const NoteChip: React.FC<{ color: string; text: string; title?: string; alarm?: boolean }> = ({ color, text, title, alarm }) => (
+  <span
+    data-note-chip
+    title={title}
+    className="inline-flex items-center h-[14px] px-1.5 rounded-full text-[9px] font-semibold leading-none whitespace-nowrap cursor-help"
+    style={alarm ? { background: '#FEE2E2', border: '1px solid #F87171', color: '#B91C1C' } : { background: `${color}14`, border: `1px solid ${color}59`, color }}
+  >
+    {text}
+  </span>
+);
+
 export const HwTimelineLegend: React.FC = () => (
   <div data-hw-legend className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[#475569]">
     {Object.entries(HW_COLORS).map(([k, d]) => (
@@ -530,12 +542,14 @@ export const HwTimelineView: React.FC<Props> = ({
               {lanes.map((l, li) => {
                 const rg = axis(l);
                 const kept: string[] = [];
+                const keptItems: LaneDef["items"] = [];
                 const pts: Pt[] = [];
                 l.items.forEach(item => {
                   const row = rowOf(r, item.side);
                   const st = hwStatusOf(row as never, item.field);
                   if (st === 'keep') {
                     kept.push(item.label);
+                    keptItems.push(item);
                     return;
                   }
                   const v = valOf(row, item.field);
@@ -597,7 +611,11 @@ export const HwTimelineView: React.FC<Props> = ({
                         />
                       )}
                       {pts.length === 0 && kept.length > 0 && (
-                        <span className="absolute inset-0 flex items-center justify-center text-[9px] text-slate-400 font-semibold" title={tip}>유지</span>
+                        <span className="absolute inset-0 flex items-center justify-center gap-1">
+                          {keptItems.map(it => (
+                            <NoteChip key={keyOf(it)} color={it.color} text={`↔ ${it.label}`} title={`${it.label}: 앞 Step에서 이어짐 (유지)`} />
+                          ))}
+                        </span>
                       )}
                       {groups.map((g, gi) => {
                         if (!inView(l, g[0].v)) return null; // 확대해서 화면 밖

@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { AnalysisFileResult, ClnTlPoint } from '../types/pecvd';
-import { AxisRuler, Marker } from './HwTimelineView';
+import { AxisRuler, Marker, NoteChip } from './HwTimelineView';
 
 /**
  * NF3 Cleaning 구간 H/W Control 시점 타임라인
@@ -234,9 +234,17 @@ export const ClnTimelineView: React.FC<Props> = ({
                 const isLastCol = li === LANES.length - 1;
                 const st = cellStyle ? cellStyle(isSelected, isLastCol) : undefined;
                 if (!pts) {
+                  // Ar Ignition은 같은 Log의 첫 CLN Step 줄에만 → 옅은 빗금 + '↑ CLN1'
+                  const first = l.key === 'ign' ? results.find(x => x.fileId === r.fileId && x.cln?.tl?.ign) : undefined;
                   return (
-                    <td key={l.key} className={`p-0 border ${cellBorderClass} text-center text-[9.5px] text-slate-400`} style={st} data-cln-lane={l.key}>
-                      {l.key === 'ign' ? '첫 CLN Step 줄에 표시' : '-'}
+                    <td
+                      key={l.key}
+                      className={`p-0 border ${cellBorderClass} text-center align-middle`}
+                      style={{ ...st, backgroundImage: 'repeating-linear-gradient(135deg, rgba(148,163,184,0.16) 0 1px, transparent 1px 7px)' }}
+                      data-cln-lane={l.key}
+                      title={l.key === 'ign' ? `Ar Ignition은 첫 CLN Step${first?.depoStepName ? `(${first.depoStepName})` : ''} 줄에 표시` : undefined}
+                    >
+                      <span className="text-[10px] font-semibold text-[#94A3B8]">{first?.depoStepName ? `↑ ${first.depoStepName}` : '-'}</span>
                     </td>
                   );
                 }
@@ -247,6 +255,12 @@ export const ClnTimelineView: React.FC<Props> = ({
                   ...kept.map(p => `${p.label} 유지`),
                   ...(l.key === 'start' && tl?.tvNone ? ['T/V 설정 없음 (Full Open)'] : []),
                   ...miss.map(p => p.alarm ?? `${p.label} 없음`),
+                ];
+                const shortName: Record<string, string> = { ar: 'Ar', nf3: 'NF3', rpscOn: 'RPSC On', plasma: 'Plasma', power: 'Power', tv: 'T/V' };
+                const chips: { color: string; text: string; title: string; alarm?: boolean }[] = [
+                  ...kept.map(p => ({ color: (CLN_KIND[p.kind] ?? CLN_KIND.nf3).color, text: `↔ ${shortName[p.kind] ?? p.label}`, title: `${p.label} 유지 (앞 Step에서 이어짐)` })),
+                  ...(l.key === 'start' && tl?.tvNone ? [{ color: CLN_KIND.tv.color, text: 'T/V Open', title: 'T/V 설정 없음 (Full Open으로 CLN 진행)' }] : []),
+                  ...miss.map(p => ({ color: '#B91C1C', text: `${shortName[p.kind] ?? p.label} 없음`, title: p.alarm ?? `${p.label} 없음`, alarm: !!p.alarm })),
                 ];
                 const tip = [
                   `${l.title} (${l.zero}${l.key === 'ign' && tl?.ignStepName ? ` · ${tl.ignStepName}` : ''}${l.key === 'end' && tl?.nextStepName ? ` · 다음 Step ${tl.nextStepName}` : ''})`,
@@ -323,8 +337,12 @@ export const ClnTimelineView: React.FC<Props> = ({
                           </span>
                         );
                       })}
-                      {notes.length > 0 && (
-                        <span className="absolute right-1 bottom-[1px] text-[9px] leading-[10px] text-[#64748B] whitespace-nowrap">{notes.join(' · ')}</span>
+                      {chips.length > 0 && (
+                        <span data-cln-chips className="absolute right-1 bottom-[3px] flex items-center gap-1">
+                          {chips.map((c, ci) => (
+                            <NoteChip key={ci} {...c} />
+                          ))}
+                        </span>
                       )}
                     </div>
                   </td>
