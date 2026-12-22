@@ -144,9 +144,12 @@ export const SPC_CLN_METRICS: SpcMetricDef[] = [
   { id: 'c_oxyAr', name: 'Oxy.Ar 실제', unit: 'sccm', digits: 1, group: 'CLN', get: r => r.cln?.oxyArAct },
   { id: 'c_plasma', name: 'RPSC Plasma On', unit: '%', digits: 1, group: 'CLN', get: r => r.cln?.plasmaOnPct },
   { id: 'c_time', name: 'CLN Time', unit: 's', digits: 1, group: 'CLN', get: r => r.cln?.timeAct },
+  { id: 'c_epd', name: 'EPD Time', unit: 's', digits: 1, group: 'CLN', get: r => r.cln?.epdTime, emptyHint: 'EPD를 찾지 못함 (T/V Pressure)' },
+  { id: 'c_overClean', name: 'Over Clean', unit: 's', digits: 1, group: 'CLN', get: r => r.cln?.overClean, emptyHint: 'EPD를 찾지 못함' },
+  { id: 'c_overCleanPct', name: 'Over Clean 비율', unit: '%', digits: 1, group: 'CLN', get: r => r.cln?.overCleanPct, emptyHint: 'EPD를 찾지 못함' },
   { id: 'c_ignP', name: 'Ignition RPSC Power', unit: 'W', digits: 0, group: 'CLN', get: r => r.cln?.ignPowerAvg, emptyHint: 'Log에 RPSC Forward 값 없음' },
 ];
-export const SPC_CLN_DEFAULT = ['c_rpscFwd', 'c_nf3', 'c_time', 'tvPosAvg'];
+export const SPC_CLN_DEFAULT = ['c_rpscFwd', 'c_nf3', 'c_time', 'tvPosAvg', 'c_epd', 'c_overClean'];
 
 /** 기본 목록 + 추가 목록 */
 export const SPC_ALL_METRICS: SpcMetricDef[] = [...SPC_METRICS, ...SPC_EXTRA_METRICS, ...SPC_CLN_METRICS];

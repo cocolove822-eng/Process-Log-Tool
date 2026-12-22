@@ -37,6 +37,7 @@ import { normalizeCriteria } from '../utils/analyzer';
 import { interpolateCTCL } from '../utils/ctclParser';
 import { DashSections } from './DashGroups';
 import { SpcPanel } from './SpcPanel';
+import { computeEpd, EPD_DEFAULT, EpdParams } from '../utils/epd';
 import { HwTimelineView, HwTimelineLegend } from './HwTimelineView';
 import { ClnTimelineView, ClnTimelineLegend, ClnHwTable, clnHwCells, CLN_HW_COLS } from './ClnTimelineView';
 import { SequenceCheckPanel } from './SequenceCheckPanel';
@@ -736,20 +737,52 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
     return r.cln.tvPosSet !== null && r.cln.tvPosSet > 0 ? `${fmtInt(r.cln.tvPosSet)}%` : '100%';
   };
 
-  // Cleaning 실제 값 (RPSC · Gas 유량 평균) — 판정은 Sequence에서
+  // NF3 Cleaning EPD: 그래프 분석과 같은 조건 (Run 파일별 한 번 계산)
+  const [epdParams] = useStoredState<EpdParams>('trend.epdParams', EPD_DEFAULT);
+  const epdByFile = useMemo(() => {
+    const m = new Map<string, NonNullable<ReturnType<typeof computeEpd>>>();
+    results.forEach(r => {
+      if (!r.isCleaning || m.has(r.fileId)) return;
+      const f = files.find(x => x.id === r.fileId);
+      const e = f ? computeEpd(f, epdParams) : null;
+      if (e) m.set(r.fileId, e);
+    });
+    return m;
+  }, [results, files, epdParams]);
+  const spcResults = useMemo(
+    () =>
+      results.map(r => {
+        const e0 = r.isCleaning && r.cln ? epdByFile.get(r.fileId) : undefined;
+        const e = e0 && e0.stepName === r.cln?.stepName ? e0 : undefined;
+        return e && r.cln ? { ...r, cln: { ...r.cln, epdTime: e.epd, overClean: e.overClean, overCleanPct: e.overCleanPct, equipEpd: e.equipEpd, epdStepName: e.stepName, epdAtBase: e.atBase } } : r;
+      }),
+    [results, epdByFile],
+  );
+  const epdOf = (r: AnalysisFileResult) => {
+    const e0 = r.isCleaning ? epdByFile.get(r.fileId) : undefined;
+    // EPD는 NF3가 가장 긴 CLN Step(보통 CLN1) 줄에만
+    const e = e0 && e0.stepName === r.cln?.stepName ? e0 : undefined;
+    return e ? { epdTime: e.epd, overClean: e.overClean, overCleanPct: e.overCleanPct, equipEpd: e.equipEpd, epdStepName: e.stepName, epdAtBase: e.atBase } : null;
+  };
+
+  // Cleaning 실제 값 (RPSC · Gas 유량 평균 · EPD) — 판정은 Sequence에서
   const clnMonVals = (r: AnalysisFileResult): string[] => {
     const c = r.cln;
-    if (!r.isCleaning || !c) return ['-', '-', '-', '-', '-'];
+    if (!r.isCleaning || !c) return ['-', '-', '-', '-', '-', '-', '-', '-'];
+    const e = epdOf(r);
     return [
       c.rpscFwdMax !== null ? fmtInt(c.rpscFwdMax) : '-',
       c.rpscRefMax !== null ? fmt(c.rpscRefMax, 1) : '-',
       c.ignPowerAvg !== null ? fmtInt(c.ignPowerAvg) : '-',
       c.nf3Act !== null ? fmtInt(c.nf3Act) : '-',
       c.oxyArAct !== null ? fmtInt(c.oxyArAct) : '-',
+      e?.epdTime !== null && e?.epdTime !== undefined ? fmt(e.epdTime, 1) : '-',
+      e?.overClean !== null && e?.overClean !== undefined ? fmt(e.overClean, 1) : '-',
+      e?.overCleanPct !== null && e?.overCleanPct !== undefined ? fmt(e.overCleanPct, 1) : '-',
     ];
   };
-  const CLN_MON_HEADERS = ['RPSC Power: Max FWD(W)', 'RPSC Power: Max Ref.(W)', 'RPSC Power: IGN.(W)', 'Gas 유량(Avg.): Oxy.NF3(sccm)', 'Gas 유량(Avg.): Oxy.Ar(sccm)'];
-  const CLN_MON_N = 5;
+  const CLN_MON_HEADERS = ['RPSC Power: Max FWD(W)', 'RPSC Power: Max Ref.(W)', 'RPSC Power: IGN.(W)', 'Gas 유량(Avg.): Oxy.NF3(sccm)', 'Gas 유량(Avg.): Oxy.Ar(sccm)', 'NF3 EPD: EPD Time(s)', 'NF3 EPD: Over Clean(s)', 'NF3 EPD: Over Clean(%)'];
+  const CLN_MON_N = 8;
 
   // Dynamic discovery of all unique heater zones across loaded files (strictly excluding TV1, TV2, RPSC)
   const allHeaterZones = useMemo(() => {
@@ -1690,6 +1723,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     <>
                       <th colSpan={3} className={TINT_RPSC_TH1} title="RPSC (Remote Plasma Source) · NF3 Cleaning 전용">RPSC Power</th>
                       <th colSpan={2} className={TINT_RPSC_TH1} title="RPSC 전용 MFC · CLN 구간 평균">Gas 유량 (Avg.)</th>
+                      <th colSpan={3} className={TINT_RPSC_TH1} title="NF3 Cleaning End Point (그래프 분석과 같은 조건 · NF3가 가장 긴 CLN Step)">NF3 EPD</th>
                     </>
                   )}
                 </tr>
@@ -1714,6 +1748,9 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       <th className={TINT_RPSC_TH2} title="Ar Ignition 구간 RPSC Forward 평균">IGN.</th>
                       <th className={TINT_RPSC_TH2} title="Oxy.NF3 실제 평균">Oxy.NF3</th>
                       <th className={TINT_RPSC_TH2} title="Oxy.Ar 실제 평균">Oxy.Ar</th>
+                      <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN Step 시작부터 Pressure 기울기가 0이 된 시점"><div>EPD</div><div>Time</div></th>
+                      <th className={`${TINT_RPSC_TH2} leading-tight`} title="EPD 이후 CLN Step이 더 진행된 시간"><div>Over</div><div>Clean</div></th>
+                      <th className={`${TINT_RPSC_TH2} leading-tight`} title="Over Clean ÷ CLN Step 시간"><div>Over</div><div>Clean</div></th>
                     </>
                   )}
                 </tr>
@@ -1742,6 +1779,9 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       <th className={TINT_UNIT_TH}>(W)</th>
                       <th className={TINT_UNIT_TH}>(sccm)</th>
                       <th className={TINT_UNIT_TH}>(sccm)</th>
+                      <th className={TINT_UNIT_TH}>(s)</th>
+                      <th className={TINT_UNIT_TH}>(s)</th>
+                      <th className={TINT_UNIT_TH}>(%)</th>
                     </>
                   )}
                 </tr>
@@ -1850,6 +1890,16 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                           c?.ignPowerAvg ? `Ignition(${c.ignStepName || `Step ${c.ignStep}`}) RPSC Forward 평균${c.powerRatio !== null ? ` · CLN은 ×${fmt(c.powerRatio, 1)}` : ''}` : undefined,
                           c?.nf3Set ? `NF3 Set ${fmtInt(c.nf3Set)} sccm` : undefined,
                           c?.oxyArSet !== null && c?.oxyArSet !== undefined ? `Oxy.Ar Set ${fmtInt(c.oxyArSet)} sccm` : undefined,
+                          ...(() => {
+                            const e = epdOf(r);
+                            if (!e) return [undefined, undefined, undefined];
+                            const base = `${e.epdStepName ?? 'CLN'} 기준 · Base ${epdParams.base}s · Smooth ${epdParams.smooth}s · 미분 ${epdParams.range}s`;
+                            return [
+                              e.epdTime === null ? `EPD를 찾지 못함 (${base})` : `EPD ${fmt(e.epdTime, 1)}s${e.equipEpd !== null && e.equipEpd !== undefined ? ` · 장비 EPD ${fmt(e.equipEpd, 1)}s` : ''}${e.epdAtBase ? ' · Base 직후 → Base 조정 검토' : ''} (${base})`,
+                              e.overClean !== null && e.overClean !== undefined ? `EPD 이후 ${fmt(e.overClean, 1)}s 더 진행` : undefined,
+                              e.overCleanPct !== null && e.overCleanPct !== undefined ? `CLN Step 시간 중 ${fmt(e.overCleanPct, 1)}%` : undefined,
+                            ];
+                          })(),
                         ];
                         return v.map((val, k) => (
                           <td key={k} style={getSelectedTdStyle(isSelected, false, k === v.length - 1)} className={`py-1 px-0.5 border ${theme.tableCellBorder} text-center align-middle font-sans tabular-nums text-[11px] font-bold text-slate-900`} title={tips[k]} data-cln-mon={k}>
@@ -3025,7 +3075,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
         {/* --------------------------------------------------------- */}
         {/* ⑥ [SPC] Run별 추세 관리도 */}
         {/* --------------------------------------------------------- */}
-        <SpcPanel results={results} files={files} selectedRunIdx={selectedRunIdx} onSelectRunIdx={onSelectRunIdx} />
+        <SpcPanel results={spcResults} files={files} selectedRunIdx={selectedRunIdx} onSelectRunIdx={onSelectRunIdx} />
               </>
             ),
           }}
