@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { AnalysisFileResult, ClnTlPoint } from '../types/pecvd';
 import { AxisRuler, Marker } from './HwTimelineView';
 
@@ -38,6 +39,31 @@ const niceStep = (span: number) => {
   const m = raw / p;
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
 };
+const ptKey = (k: LaneKey, p: ClnTlPoint) => `${k}|${p.kind}|${p.label}`;
+/** 마우스 안내 카드 설명 (항목·구간별) */
+const describeCln = (k: LaneKey, p: ClnTlPoint, tl: NonNullable<AnalysisFileResult['cln']>['tl']): string => {
+  const base = k === 'ign' ? `Ignition Step${tl?.ignStepName ? `(${tl.ignStepName})` : ''} 시작` : k === 'start' ? '이 CLN Step 시작' : `다음 Step${tl?.nextStepName ? `(${tl.nextStepName})` : ''} 시작`;
+  const when = p.t === null ? '' : Math.abs(p.t) < 0.05 ? `${base}과 같은 때` : `${base} ${Math.abs(p.t).toFixed(1)}초 ${p.t > 0 ? '뒤' : '전'}`;
+  const what: Record<string, string> = {
+    ar: 'Ar Flow 시작',
+    nf3: p.off ? 'NF3 Flow 끝' : p.label.includes('변경') ? 'NF3 Set 값 변경' : 'NF3 Flow 시작',
+    rpscOn: p.off ? 'RPSC On Set 꺼짐' : 'RPSC On Set 켜짐',
+    plasma: p.off ? 'RPSC Plasma 꺼짐' : 'RPSC Plasma 켜짐',
+    power: 'RPSC Power가 CLN 평균 ±10% 안에 들어옴',
+    tv: 'T/V 제어 시작',
+  };
+  return `${when ? `${when} ` : ''}${what[p.kind] ?? p.label}`;
+};
+interface ClnHover {
+  idx: number;
+  lane: LaneKey;
+  t: number;
+  keys: string[];
+  pts: ClnTlPoint[];
+  x: number;
+  y: number;
+}
+
 const sgn = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1);
 
 export const ClnTimelineLegend: React.FC = () => (
@@ -94,6 +120,31 @@ export const ClnTimelineView: React.FC<Props> = ({
   cellStyle,
 }) => {
   const idxs = results.map((_, i) => i).filter(i => results[i].isCleaning && !hideRow(i));
+  const [hover, setHover] = React.useState<ClnHover | null>(null);
+
+  // 평소 대비 비교: 같은 항목의 다른 CLN 줄 값 (같은 Recipe·같은 CLN Step 먼저)
+  const compare = (lane: LaneKey, p: ClnTlPoint, idx: number): string | null => {
+    if (p.t === null) return null;
+    const key = ptKey(lane, p);
+    const me = results[idx];
+    const all: { v: number; same: boolean }[] = [];
+    idxs.forEach(i => {
+      if (i === idx) return;
+      const q = (ptsOf(results[i], lane) ?? []).find(x => ptKey(lane, x) === key && x.t !== null);
+      if (!q) return;
+      all.push({ v: q.t!, same: results[i].rcpName === me.rcpName && results[i].depoStepName === me.depoStepName });
+    });
+    const same = all.filter(x => x.same);
+    const base = same.length ? same : all;
+    if (!base.length) return null;
+    const avg = base.reduce((a, x) => a + x.v, 0) / base.length;
+    const d = p.t - avg;
+    const label = same.length ? `같은 Recipe·Step 평균 (${same.length}개)` : `전체 CLN 평균 (${all.length}개)`;
+    const diff = Math.abs(d) < 0.05 ? '평소와 같음' : `이번 ${Math.abs(d).toFixed(1)}초 ${d > 0 ? '늦음' : '빠름'}`;
+    return `${label} ${sgn(avg)}초 · ${diff}`;
+  };
+  const showHover = (e: React.MouseEvent, idx: number, lane: LaneKey, g: ClnTlPoint[]) =>
+    setHover({ idx, lane, t: g[0].t ?? 0, keys: g.map(p => ptKey(lane, p)), pts: g, x: e.clientX, y: e.clientY });
 
   // 칸별 공통 시간축 (±AXIS_MAX초로 자름)
   const axes = React.useMemo(() => {
@@ -128,6 +179,7 @@ export const ClnTimelineView: React.FC<Props> = ({
   if (idxs.length === 0) return null;
 
   return (
+    <>
     <table data-cln-timeline className="pd-grid w-full border-collapse font-sans text-[11px] table-fixed" style={{ tableLayout: 'fixed', minWidth: 1000 }}>
       <colgroup>
         <col style={noColStyle} />
@@ -202,12 +254,14 @@ export const ClnTimelineView: React.FC<Props> = ({
                   ...notes,
                 ].join('\n');
                 const alarmCount = pts.filter(p => p.alarm).length;
+                // 커서 올린 항목만 진하게 (같은 칸 다른 항목은 흐리게)
+                const dim = (p: ClnTlPoint) => !!hover && hover.lane === l.key && !hover.keys.includes(ptKey(l.key, p));
                 return (
                   <td
                     key={l.key}
                     className={`p-0 border ${cellBorderClass} align-middle`}
                     style={st}
-                    title={tip}
+                    title={hover ? undefined : tip}
                     data-cln-lane={l.key}
                     data-issue={alarmCount ? 'alarm' : undefined}
                   >
@@ -220,6 +274,14 @@ export const ClnTimelineView: React.FC<Props> = ({
                           style={{ left: `${pct(l.key, t)}%`, borderLeft: Math.abs(t) < 1e-9 ? '1.5px solid #94A3B8' : '1px dotted #CBD5E1' }}
                         />
                       ))}
+                      {/* 커서 올린 점의 세로 안내선 (같은 칸 모든 CLN 줄) */}
+                      {hover && hover.lane === l.key && Math.abs(hover.t) <= AXIS_MAX && (
+                        <span
+                          data-cln-guide
+                          className="absolute top-0 bottom-0 pointer-events-none"
+                          style={{ left: `${pct(l.key, hover.t)}%`, borderLeft: '1.5px dashed #2563EB', zIndex: 1 }}
+                        />
+                      )}
                       {shown.map((p, k) => {
                         const d = CLN_KIND[p.kind] ?? CLN_KIND.nf3;
                         const out = Math.abs(p.t!) > AXIS_MAX;
@@ -231,8 +293,11 @@ export const ClnTimelineView: React.FC<Props> = ({
                               key={k}
                               data-cln-pt={p.kind}
                               data-cln-alarm={p.alarm ? '1' : undefined}
-                              className="absolute flex items-center gap-[3px]"
-                              style={{ [p.t! < 0 ? 'left' : 'right']: 3, top: 3 + n * 11 } as React.CSSProperties}
+                              className="absolute flex items-center gap-[3px] cursor-help transition-opacity"
+                              style={{ [p.t! < 0 ? 'left' : 'right']: 3, top: 3 + n * 11, zIndex: 3, opacity: dim(p) ? 0.18 : 1 } as React.CSSProperties}
+                              onMouseEnter={e => showHover(e, idx, l.key, [p])}
+                              onMouseMove={e => showHover(e, idx, l.key, [p])}
+                              onMouseLeave={() => setHover(null)}
                             >
                               {p.t! < 0 && <span className="text-[9px] font-bold text-[#B91C1C]">◀</span>}
                               <Marker shape={d.shape} color={d.color} hollow={!!p.off} alarm={!!p.alarm} size={7} />
@@ -248,8 +313,11 @@ export const ClnTimelineView: React.FC<Props> = ({
                             key={k}
                             data-cln-pt={p.kind}
                             data-cln-alarm={p.alarm ? '1' : undefined}
-                            className="absolute flex items-center"
-                            style={{ left: `${pct(l.key, p.t!)}%`, top: 4 + (same % 3) * 7, transform: 'translateX(-50%)' }}
+                            className="absolute flex items-center p-[3px] cursor-help transition-opacity"
+                            style={{ left: `${pct(l.key, p.t!)}%`, top: 1 + (same % 3) * 7, transform: 'translateX(-50%)', zIndex: p.alarm ? 3 : 2, opacity: dim(p) ? 0.18 : 1 }}
+                            onMouseEnter={e => showHover(e, idx, l.key, [p])}
+                            onMouseMove={e => showHover(e, idx, l.key, [p])}
+                            onMouseLeave={() => setHover(null)}
                           >
                             <Marker shape={d.shape} color={d.color} hollow={!!p.off} alarm={!!p.alarm} size={9} />
                           </span>
@@ -267,6 +335,56 @@ export const ClnTimelineView: React.FC<Props> = ({
         })}
       </tbody>
     </table>
+    {hover &&
+      typeof document !== 'undefined' &&
+      createPortal(
+        (() => {
+          const r = results[hover.idx];
+          const tl = r.cln?.tl;
+          const lane = LANES.find(x => x.key === hover.lane)!;
+          return (
+            <div
+              data-hw-card
+              data-cln-card
+              className="fixed z-[9999] pointer-events-none w-[290px] rounded-xl border border-slate-300 bg-white shadow-lg text-[11px] text-[#1E293B] overflow-hidden"
+              style={{
+                left: hover.x + 304 > window.innerWidth ? hover.x - 300 : hover.x + 14,
+                top: Math.min(hover.y + 14, window.innerHeight - 40 - hover.pts.length * 70),
+              }}
+            >
+              <div className="px-2.5 py-1.5 bg-[#F1F4F8] border-b border-slate-200 flex items-center justify-between gap-2">
+                <span className="font-bold truncate">
+                  {r.rcpName} {r.depoStepName ? `· ${r.depoStepName}` : ''}
+                </span>
+                <span className="text-[10px] text-[#64748B] whitespace-nowrap">{lane.title}</span>
+              </div>
+              {hover.pts.map((p, i) => {
+                const d = CLN_KIND[p.kind] ?? CLN_KIND.nf3;
+                const cmp = compare(hover.lane, p, hover.idx);
+                return (
+                  <div key={i} className="px-2.5 py-1.5 border-b border-slate-100 last:border-b-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="inline-flex w-3 justify-center"><Marker shape={d.shape} color={d.color} hollow={!!p.off} size={8} /></span>
+                      <b>{p.label}</b>
+                      <span className="ml-auto font-bold tabular-nums">{p.t === null ? '-' : `${sgn(p.t)}초`}</span>
+                    </div>
+                    <div className="pl-[18px] text-[#475569] leading-snug">
+                      {describeCln(hover.lane, p, tl)}
+                      {p.row ? ` · Log ${p.row}행` : ''}
+                    </div>
+                    <div className={`pl-[18px] leading-snug font-semibold ${p.alarm ? 'text-[#DC2626]' : 'text-[#059669]'}`}>
+                      {p.alarm ? `⚠ ${p.alarm}` : '판정: 정상 ✓'}
+                    </div>
+                    {cmp && <div className="pl-[18px] text-[10px] text-[#64748B] leading-snug">{cmp}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })(),
+        document.body,
+      )}
+    </>
   );
 };
 
