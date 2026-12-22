@@ -4,6 +4,7 @@ import { AnalysisFileResult, ParsedLogFile, RawLogRow } from '../types/pecvd';
 import { ManagerPortal, ManagerHeader } from './ManagerShell';
 import { changedSince, useStoredState } from '../utils/trendStore';
 import { EpdOverlay, MultiParamChart, MultiSeries, MultiStep } from './MultiParamChart';
+import { isOnText, rawKey } from '../utils/cleaning';
 import { computeEpd, EPD_DEFAULT, EpdParams, epdParamsOf } from '../utils/epd';
 import { EpdCompareCard, EpdCompareRow } from './EpdCompareCard';
 import { autoAxisLayout } from '../utils/multiAxis';
@@ -371,8 +372,11 @@ export interface ExcelAxisFormat {
 }
 
 export function getRfOnOffsetSec(file: ParsedLogFile, res?: AnalysisFileResult): number {
-  // 0. NF3 Cleaning Run: 첫 CLN Step의 NF3 On(= CLN1 시작)을 0초로
+  // 0. NF3 Cleaning Run: RPSC On Set이 처음 On이 되는 시점을 0초로 (열이 없으면 NF3 On)
   if (res?.isCleaning) {
+    const kOn = rawKey(file, 'RPSC On Set', 'RPSC On');
+    const rpscOn = kOn ? file.rows.find(r => isOnText(r.allValues?.[kOn])) : undefined;
+    if (rpscOn) return rpscOn.elapsedSec;
     const nf3On = file.rows.find(r => (r.oxyNF3Set ?? 0) > 0);
     if (nf3On) return nf3On.elapsedSec;
   }
@@ -846,7 +850,9 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
                   : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
-              RF On 정렬 (0.0s = Depo · CLN은 NF3 On)
+              <span className="block">RF On 정렬</span>
+              <span className="block mt-0.5 text-[10px] font-semibold leading-snug">[Depo] RF Power On = 0.0sec 기준</span>
+              <span className="block text-[10px] font-semibold leading-snug">[CLN] RPSC On = 0.0sec 기준</span>
             </button>
           </div>
         </div>
@@ -2888,7 +2894,7 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
       ctx.textBaseline = 'middle';
       const visRes = files.filter(f => visibleFileIds[f.id] !== false).map(f => results.find(r => r.fileId === f.id));
       const nCln = visRes.filter(r => r?.isCleaning).length;
-      const label = nCln === 0 ? '0.0 RF On' : nCln === visRes.length ? '0.0 NF3 On' : '0.0 RF On · NF3 On';
+      const label = nCln === 0 ? '0.0 RF On' : nCln === visRes.length ? '0.0 RPSC On' : '0.0 RF On · RPSC On';
       const lw = ctx.measureText(label).width;
       ctx.fillStyle = 'rgba(254, 242, 242, 0.98)';
       ctx.fillRect(Math.round(zeroX - lw / 2 - 5), padTop + 3, Math.round(lw + 10), 16);
