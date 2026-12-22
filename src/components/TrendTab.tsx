@@ -310,7 +310,7 @@ const EpdNumInput: React.FC<{ value: number; onCommit: (v: number) => void }> = 
         if (Number.isFinite(v) && v >= 0) onCommit(v);
       }}
       onBlur={() => setDraft(String(value))}
-      className="w-[64px] shrink-0 h-[22px] px-1.5 border border-slate-300 rounded-md bg-white text-[11px] font-semibold tabular-nums text-right text-[#0F172A] focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
+      className="w-full min-w-0 h-[22px] px-1.5 border border-slate-300 rounded-md bg-white text-[11px] font-semibold tabular-nums text-right text-[#0F172A] focus:outline-none focus:border-[#059669] focus:ring-1 focus:ring-[#059669]"
     />
   );
 };
@@ -1041,18 +1041,20 @@ export const TrendTab: React.FC<TrendTabProps> = ({ files, results, managerHost 
             </div>
             {epdOn && (
               <>
-                <div data-epd-params className="rounded-lg border border-slate-300 bg-white divide-y divide-slate-200">
+                <div data-epd-params className="grid grid-cols-2 gap-1.5">
                   {([
                     ['base', 'Base EPD Time', 's', 'EPD를 찾기 시작하는 시간 (CLN Step 시작 기준)'],
                     ['smooth', 'Graph Smooth', 's', 'Pressure 평균 구간'],
                     ['range', '1차 미분 범위', 's', '기울기 = (지금 평균 − 이 시간 전 평균) ÷ 이 시간'],
                     ['round', 'ROUND', '자리', '기울기 반올림 소수 자리'],
-                    ['overEtch', 'Over Etch', '%', 'EPD 이후 추가로 진행할 비율 · 목표 종료 = EPD × (1 + Over Etch ÷ 100) · 0이면 안 씀'],
+                    ['overEtch', 'Over Etch', '%', 'Over Etch 시 = EPD × (1 + Over Etch ÷ 100) · 0이면 안 씀'],
                   ] as const).map(([k, label, unit, tip]) => (
-                    <label key={k} className="flex items-center gap-1.5 px-2 py-1 text-[10.5px] text-[#334155]" title={tip}>
-                      <span className="flex-1 min-w-0 font-semibold whitespace-nowrap">{label}</span>
-                      <EpdNumInput value={epdP[k]} onCommit={v => setEpdParams(prev => ({ ...epdParamsOf(prev), [k]: k === 'round' ? Math.round(v) : v }))} />
-                      <span className="w-6 shrink-0 text-[10px] text-[#64748B]">{unit}</span>
+                    <label key={k} className="block min-w-0 px-1.5 pt-1 pb-1.5 rounded-lg border border-slate-300 bg-white" title={tip}>
+                      <span className="block text-[9.5px] font-semibold text-[#475569] whitespace-nowrap overflow-hidden text-ellipsis">{label}</span>
+                      <span className="mt-0.5 flex items-center gap-1">
+                        <EpdNumInput value={epdP[k]} onCommit={v => setEpdParams(prev => ({ ...epdParamsOf(prev), [k]: k === 'round' ? Math.round(v) : v }))} />
+                        <span className="shrink-0 text-[9.5px] text-[#64748B]">{unit}</span>
+                      </span>
                     </label>
                   ))}
                 </div>
@@ -2400,7 +2402,7 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
     ctx.fillRect(0, 0, width, height);
 
     // Plot inner area background
-    ctx.fillStyle = '#F8FAFC';
+    ctx.fillStyle = '#EDF0F4';
     ctx.fillRect(padLeft, padTop, plotW, plotH);
 
     const [minX, maxX] = effectiveXRange;
@@ -2472,7 +2474,7 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
       // Minor Log Gridlines (2, 3, 4, 5, 6, 7, 8, 9 * 10^d)
       if (axisConfig.showHMinorGrid) {
         ctx.save();
-        ctx.strokeStyle = '#E2E8F0';
+        ctx.strokeStyle = '#D3DAE3';
         ctx.lineWidth = 0.8;
         ctx.setLineDash([2, 2]);
         for (let d = startDecade; d <= endDecade; d++) {
@@ -2491,7 +2493,7 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
       }
 
       // Major Log Decades (10^d)
-      ctx.strokeStyle = '#CBD5E1';
+      ctx.strokeStyle = '#C2CCD8';
       ctx.lineWidth = 1;
       for (let d = startDecade; d <= endDecade; d++) {
         const majorVal = Math.pow(10, d);
@@ -2521,7 +2523,7 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
       // 1-1. Minor Y Gridlines (dotted lines)
       if (axisConfig.showHMinorGrid && minorYStep > 0 && spanY / minorYStep <= 40) {
         ctx.save();
-        ctx.strokeStyle = '#E2E8F0';
+        ctx.strokeStyle = '#D3DAE3';
         ctx.lineWidth = 0.8;
         ctx.setLineDash([2, 2]);
         const firstMinorY = Math.ceil(minY / minorYStep) * minorYStep;
@@ -2540,7 +2542,7 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
       }
 
       // 1-2. Major Y Gridlines & Ticks
-      ctx.strokeStyle = '#CBD5E1';
+      ctx.strokeStyle = '#C2CCD8';
       ctx.lineWidth = 1;
       const firstY = Math.ceil(minY / yStep) * yStep;
       for (let yVal = firstY; yVal <= maxY + 0.0001; yVal += yStep) {
@@ -2591,7 +2593,7 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
     // 2-1. Minor Vertical X Gridlines
     if (axisConfig.showVMinorGrid && actualMinorStep > 0 && spanX / actualMinorStep <= 80) {
       ctx.save();
-      ctx.strokeStyle = '#E2E8F0';
+      ctx.strokeStyle = '#D3DAE3';
       ctx.lineWidth = 0.8;
       ctx.setLineDash([2, 2]);
       const firstMinorX = Math.ceil(minX / actualMinorStep) * actualMinorStep;
@@ -2609,7 +2611,7 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
     }
 
     // 2-2. Major Vertical X Gridlines & Ticks
-    ctx.strokeStyle = '#CBD5E1';
+    ctx.strokeStyle = '#C2CCD8';
     ctx.lineWidth = 1;
     const firstX = Math.ceil(minX / actualStep) * actualStep;
     for (let xVal = firstX; xVal <= maxX + 0.0001; xVal += actualStep) {
@@ -2848,7 +2850,7 @@ const TrendChartCard: React.FC<TrendChartCardProps> = ({
           const xPos = mapX(step.alignedStart);
           const snappedX = Math.round(xPos) + 0.5;
           ctx.save();
-          ctx.strokeStyle = '#94A3B8'; // distinct slate-400
+          ctx.strokeStyle = '#7B8AA0'; // distinct slate-400
           ctx.lineWidth = 1;
           ctx.setLineDash([4, 3]);
           ctx.beginPath();

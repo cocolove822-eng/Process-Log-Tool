@@ -120,6 +120,7 @@ const D_PAD_T = 12;
 const D_PAD_B = 14;
 const C_EPD = '#059669';
 const C_OE = '#EA580C';
+const PLOT_BG = '#EDF0F4';
 const C_DIFF = '#7C3AED';
 const C_SMOOTH = '#0F172A';
 
@@ -195,6 +196,9 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     g.clearRect(0, 0, width, H);
     g.font = '10px Inter, "Inter Embedded", sans-serif';
 
+    // 그래프 안쪽 배경 (흰색보다 조금 어둡게 → 점선 · 눈금이 잘 보이게)
+    g.fillStyle = PLOT_BG;
+    g.fillRect(PAD_L, PAD_T, plotW, plotH);
     // 구간 배경
     const shade = draft ?? range;
     if (shade) {
@@ -219,7 +223,7 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     }
     // Step 경계 점선
     if (showSteps) {
-      g.strokeStyle = '#CBD5E1';
+      g.strokeStyle = '#8A97AB';
       g.setLineDash([3, 3]);
       steps.forEach(st => {
         const x = xOf(st.start);
@@ -238,7 +242,7 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
       g.textBaseline = 'middle';
       for (let v = main.lo; v <= main.hi + main.step * 1e-6; v += main.step) {
         const y = yOf(v, main);
-        g.strokeStyle = '#E2E8F0';
+        g.strokeStyle = '#D0D8E2';
         g.beginPath();
         g.moveTo(PAD_L, y);
         g.lineTo(PAD_L + plotW, y);
@@ -262,7 +266,7 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     g.textBaseline = 'top';
     for (let t = Math.ceil(x0 / xs) * xs; t <= x1 + 1e-9; t += xs) {
       const x = xOf(t);
-      g.strokeStyle = '#F1F5F9';
+      g.strokeStyle = '#DCE2EA';
       g.beginPath();
       g.moveTo(x, PAD_T);
       g.lineTo(x, PAD_T + plotH);
@@ -437,12 +441,14 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     g.font = '10px Inter, "Inter Embedded", sans-serif';
     const ph = DH - D_PAD_T - D_PAD_B;
     const y = (v: number) => D_PAD_T + ph - ((v - diffAx.lo) / (diffAx.hi - diffAx.lo)) * ph;
+    g.fillStyle = PLOT_BG;
+    g.fillRect(PAD_L, D_PAD_T, plotW, ph);
     // Base 이전 (EPD 찾지 않는 구간) 옅은 회색
     {
       const a = Math.max(PAD_L, xOf(epd.startX));
       const b = Math.min(PAD_L + plotW, xOf(epd.baseX));
       if (b > a) {
-        g.fillStyle = 'rgba(148, 163, 184, 0.12)';
+        g.fillStyle = 'rgba(100, 116, 139, 0.13)';
         g.fillRect(a, D_PAD_T, b - a, ph);
       }
     }
@@ -450,7 +456,7 @@ export const MultiParamChart: React.FC<Props> = ({ epd = null, runLabel, series,
     g.textAlign = 'right';
     g.fillStyle = '#475569';
     for (let v = diffAx.lo; v <= diffAx.hi + diffAx.step * 1e-6; v += diffAx.step) {
-      g.strokeStyle = Math.abs(v) < 1e-9 ? '#64748B' : '#E2E8F0';
+      g.strokeStyle = Math.abs(v) < 1e-9 ? '#64748B' : '#D0D8E2';
       g.lineWidth = Math.abs(v) < 1e-9 ? 1.2 : 1;
       g.beginPath();
       g.moveTo(PAD_L, Math.round(y(v)) + 0.5);
