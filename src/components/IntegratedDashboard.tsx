@@ -769,20 +769,18 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
   // Cleaning 실제 값 (RPSC · Gas 유량 평균 · EPD) — 판정은 Sequence에서
   const clnMonVals = (r: AnalysisFileResult): string[] => {
     const c = r.cln;
-    if (!r.isCleaning || !c) return ['-', '-', '-', '-', '-', '-', '-'];
+    if (!r.isCleaning || !c) return ['-', '-', '-', '-', '-'];
     const e = epdOf(r);
     return [
       c.rpscFwdMax !== null ? fmtInt(c.rpscFwdMax) : '-',
       c.rpscRefMax !== null ? fmt(c.rpscRefMax, 1) : '-',
       c.ignPowerAvg !== null ? fmtInt(c.ignPowerAvg) : '-',
-      c.nf3Act !== null ? fmtInt(c.nf3Act) : '-',
-      c.oxyArAct !== null ? fmtInt(c.oxyArAct) : '-',
       e?.epdTime !== null && e?.epdTime !== undefined ? fmt(e.epdTime, 1) : '-',
       e?.epdOeTime !== null && e?.epdOeTime !== undefined ? fmt(e.epdOeTime, 1) : '-',
     ];
   };
-  const CLN_MON_HEADERS = ['RPSC Power: Max FWD(W)', 'RPSC Power: Max Ref.(W)', 'RPSC Power: IGN.(W)', 'Gas 유량(Avg.): Oxy.NF3(sccm)', 'Gas 유량(Avg.): Oxy.Ar(sccm)', 'P-EPD: EPD Time(s)', `P-EPD: Over Etch ${epdParams.overEtch}% 시(s)`];
-  const CLN_MON_N = 7;
+  const CLN_MON_HEADERS = ['RPSC Power: Max FWD(W)', 'RPSC Power: Max Ref.(W)', 'RPSC Power: IGN.(W)', 'P-EPD: EPD Time(s)', `P-EPD: Over Etch ${epdParams.overEtch}% 시(s)`];
+  const CLN_MON_N = 5;
 
   // Dynamic discovery of all unique heater zones across loaded files (strictly excluding TV1, TV2, RPSC)
   const allHeaterZones = useMemo(() => {
@@ -848,7 +846,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
     getAlias('lift_spacing', 'Spacing(mils)'),
     getAlias('n2o', 'N2O(sccm)'),
     getAlias('nh3', 'NH3(sccm)'),
-    getAlias('ar', 'Ar(sccm)'),
+    'Pyro.Ar(sccm)',
     getAlias('pn2', 'PN2(sccm)'),
     getAlias('sih4', 'SiH4(sccm)'),
     getAlias('h2', 'H2(sccm)'),
@@ -1459,7 +1457,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     {/* Gas MFC Sub-headers */}
                     <th className={TINT_GAS_TH2}>{getAlias('n2o', 'N2O')}</th>
                     <th className={TINT_GAS_TH2}>{getAlias('nh3', 'NH3')}</th>
-                    <th className={TINT_GAS_TH2}>{getAlias('ar', 'Ar')}</th>
+                    <th className={TINT_GAS_TH2} title="Pyro 쪽 Ar (Depo · Purge)">Pyro.Ar</th>
                     <th className={TINT_GAS_TH2}>{getAlias('pn2', 'PN2')}</th>
                     <th className={TINT_GAS_TH2}>{getAlias('sih4', 'SiH4')}</th>
                     <th className={TINT_GAS_TH2}>{getAlias('h2', 'H2')}</th>
@@ -1722,7 +1720,6 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                   {hasCln && (
                     <>
                       <th colSpan={3} className={TINT_RPSC_TH1} title="RPSC (Remote Plasma Source) · NF3 Cleaning 전용">RPSC Power</th>
-                      <th colSpan={2} className={TINT_RPSC_TH1} title="RPSC 전용 MFC · CLN 구간 평균">Gas 유량 (Avg.)</th>
                       <th colSpan={2} className={TINT_RPSC_TH1} title="NF3 Cleaning End Point (그래프 분석 P-EPD 산출 설정과 같은 조건 · NF3가 가장 긴 CLN Step)">P-EPD</th>
                     </>
                   )}
@@ -1746,8 +1743,6 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN 구간 RPSC Forward 최대"><div>Max</div><div>FWD</div></th>
                       <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN 구간 RPSC Reflect 최대"><div>Max</div><div>Ref.</div></th>
                       <th className={TINT_RPSC_TH2} title="Ar Ignition 구간 RPSC Forward 평균">IGN.</th>
-                      <th className={TINT_RPSC_TH2} title="Oxy.NF3 실제 평균">Oxy.NF3</th>
-                      <th className={TINT_RPSC_TH2} title="Oxy.Ar 실제 평균">Oxy.Ar</th>
                       <th className={`${TINT_RPSC_TH2} leading-tight`} title="CLN Step 시작 기준 · Base 이후 Pressure 기울기가 처음 0이 되는 시점"><div>EPD</div><div>Time</div></th>
                       <th className={`${TINT_RPSC_TH2} leading-tight`} title="EPD × (1 + Over Etch %)"><div>Over Etch</div><div>{epdParams.overEtch}% 시</div></th>
                     </>
@@ -1776,8 +1771,6 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       <th className={TINT_UNIT_TH}>(W)</th>
                       <th className={TINT_UNIT_TH}>(W)</th>
                       <th className={TINT_UNIT_TH}>(W)</th>
-                      <th className={TINT_UNIT_TH}>(sccm)</th>
-                      <th className={TINT_UNIT_TH}>(sccm)</th>
                       <th className={TINT_UNIT_TH}>(sec)</th>
                       <th className={TINT_UNIT_TH}>(sec)</th>
                     </>
@@ -1886,8 +1879,6 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                           c && !c.rpscLogged ? 'Log에 RPSC Forward 값이 없음' : 'CLN 구간 RPSC Forward 최대',
                           c && !c.rpscLogged ? 'Log에 RPSC 값이 없음' : 'CLN 구간 RPSC Reflect 최대',
                           c?.ignPowerAvg ? `Ignition(${c.ignStepName || `Step ${c.ignStep}`}) RPSC Forward 평균${c.powerRatio !== null ? ` · CLN은 ×${fmt(c.powerRatio, 1)}` : ''}` : undefined,
-                          c?.nf3Set ? `NF3 Set ${fmtInt(c.nf3Set)} sccm` : undefined,
-                          c?.oxyArSet !== null && c?.oxyArSet !== undefined ? `Oxy.Ar Set ${fmtInt(c.oxyArSet)} sccm` : undefined,
                           ...(() => {
                             const e = epdOf(r);
                             if (!e) return [undefined, undefined];
