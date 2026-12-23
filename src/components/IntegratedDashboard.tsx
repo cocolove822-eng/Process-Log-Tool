@@ -850,7 +850,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
     getAlias('pn2', 'PN2(sccm)'),
     getAlias('sih4', 'SiH4(sccm)'),
     getAlias('h2', 'H2(sccm)'),
-    ...(hasCln ? ['NF3(sccm)', 'Oxy.Ar(sccm)'] : []),
+    ...(hasCln ? ['Oxy.NF3(sccm)', 'Oxy.Ar(sccm)'] : []),
     ...displayedHeaterZones.map(z => `${z.name}(℃)`)
   ];
   const setRows = results.map(r => {
@@ -1098,7 +1098,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
     `${getAlias('nh3', 'NH3')} Min(sccm)`, `${getAlias('nh3', 'NH3')} ΔMin(%)`, `${getAlias('nh3', 'NH3')} Max(sccm)`, `${getAlias('nh3', 'NH3')} ΔMax(%)`,
     `${getAlias('pn2', 'PN2')} Min(sccm)`, `${getAlias('pn2', 'PN2')} ΔMin(%)`, `${getAlias('pn2', 'PN2')} Max(sccm)`, `${getAlias('pn2', 'PN2')} ΔMax(%)`,
     `${getAlias('h2', 'H2')} Min(sccm)`, `${getAlias('h2', 'H2')} ΔMin(%)`, `${getAlias('h2', 'H2')} Max(sccm)`, `${getAlias('h2', 'H2')} ΔMax(%)`,
-    ...(hasCln ? ['NF3 Min(sccm)', 'NF3 ΔMin(%)', 'NF3 Max(sccm)', 'NF3 ΔMax(%)', 'Oxy.Ar Min(sccm)', 'Oxy.Ar ΔMin(%)', 'Oxy.Ar Max(sccm)', 'Oxy.Ar ΔMax(%)'] : []),
+    ...(hasCln ? ['Oxy.NF3 Min(sccm)', 'Oxy.NF3 ΔMin(%)', 'Oxy.NF3 Max(sccm)', 'Oxy.NF3 ΔMax(%)', 'Oxy.Ar Min(sccm)', 'Oxy.Ar ΔMin(%)', 'Oxy.Ar Max(sccm)', 'Oxy.Ar ΔMax(%)'] : []),
     ...monDisplayedHeaterZones.flatMap(z => [
       `${z.name} Min(℃)`, `${z.name} ΔMin(℃)`, `${z.name} Max(℃)`, `${z.name} ΔMax(℃)`
     ])
@@ -1463,7 +1463,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                     <th className={TINT_GAS_TH2}>{getAlias('h2', 'H2')}</th>
                     {hasCln && (
                       <>
-                        <th className={TINT_GAS_TH2} title="Cleaning Gas (Oxy.NF3)">NF3</th>
+                        <th className={TINT_GAS_TH2} title="Cleaning Gas (Oxy.NF3)">Oxy.NF3</th>
                         <th className={TINT_GAS_TH2} title="RPSC 쪽 Ar (Oxy.Ar) · Ignition·Cleaning에 사용">Oxy.Ar</th>
                       </>
                     )}
@@ -2062,7 +2062,7 @@ export const IntegratedDashboard: React.FC<IntegratedDashboardProps> = ({
                       <th colSpan={4} className={TINT_GAS_TH1}>{getAlias('h2', 'H2')}</th>
                       {hasCln && (
                         <>
-                          <th colSpan={4} className={TINT_RPSC_TH1} title="RPSC 전용 MFC (Oxy.NF3) · CLN Step만">NF3</th>
+                          <th colSpan={4} className={TINT_RPSC_TH1} title="RPSC 전용 MFC (Oxy.NF3) · CLN Step만">Oxy.NF3</th>
                           <th colSpan={4} className={TINT_RPSC_TH1} title="RPSC 전용 MFC (Oxy.Ar) · CLN Step만">Oxy.Ar</th>
                         </>
                       )}
